@@ -48,7 +48,7 @@
                 @else
                     <a href="{{ route('login') }}" class="hidden items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-semibold text-stone-300 transition hover:border-amber-400/40 hover:bg-white/10 hover:text-white lg:inline-flex">
                         <svg class="h-3.5 w-3.5 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
-                        Portal Tim
+                        Portal tim
                     </a>
                 @endauth
                 <a href="{{ route('booking.create') }}" class="btn btn-gold btn-sm rounded-full px-4 py-2 text-xs font-bold shadow-lg shadow-amber-950/40 sm:px-5">

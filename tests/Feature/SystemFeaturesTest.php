@@ -1,0 +1,213 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\{Booking, Costume, EditorTask, Invoice, InvoiceTeam, Package, User, VendorProfile, WaReminder};
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\{Http, Storage};
+use Tests\TestCase;
+
+class SystemFeaturesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function adminUser(): User
+    {
+        return User::create([
+            'name' => 'Admin Utama',
+            'email' => 'owner@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'owner',
+            'roles' => ['owner'],
+            'phone' => '081111111111',
+            'is_active' => true,
+        ]);
+    }
+
+    public function test_schedule_conflict_blocks_double_booking_on_same_date_and_time(): void
+    {
+        $admin = $this->adminUser();
+        $date = now()->addDays(14)->toDateString();
+
+        $this->post('/booking', [
+            'client_name' => 'Acara Pertama',
+            'client_phone' => '081200000001',
+            'event_date' => $date,
+            'event_time' => '09:00',
+            'event_location' => 'Pendopo',
+            'package_price' => 1000000,
+            'dp_amount' => 500000,
+            'payment_choice' => 'dp',
+        ])->assertRedirect();
+
+        $first = Booking::firstOrFail();
+        $this->actingAs($admin)->put('/bookings/' . $first->id, ['status' => 'diterima'])->assertRedirect();
+
+        // Booking di tanggal dan jam yang sama ditolak karena bentrok
+        $this->post('/booking', [
+            'client_name' => 'Acara Kedua Bentrok',
+            'client_phone' => '081200000002',
+            'event_date' => $date,
+            'event_time' => '09:00',
+            'event_location' => 'Gedung B',
+            'package_price' => 1000000,
+            'payment_choice' => 'booking',
+        ])->assertSessionHasErrors('event_date');
+
+        // Jam berbeda di tanggal yang sama diperbolehkan
+        $this->post('/booking', [
+            'client_name' => 'Acara Sore Aman',
+            'client_phone' => '081200000003',
+            'event_date' => $date,
+            'event_time' => '16:00',
+            'event_location' => 'Gedung C',
+            'package_price' => 1000000,
+            'payment_choice' => 'booking',
+        ])->assertSessionHasNoErrors();
+    }
+
+    public function test_deleting_invoice_removes_linked_booking_without_leaving_orphan(): void
+    {
+        $admin = $this->adminUser();
+
+        $this->post('/booking', [
+            'client_name' => 'Client Hapus Invoice',
+            'client_phone' => '081233344455',
+            'event_date' => now()->addDays(18)->toDateString(),
+            'event_location' => 'Lokasi X',
+            'package_price' => 500000,
+            'payment_choice' => 'lunas',
+        ])->assertRedirect();
+
+        $booking = Booking::firstOrFail();
+        $this->actingAs($admin)->put('/bookings/' . $booking->id, ['status' => 'diterima'])->assertRedirect();
+
+        $this->delete('/invoices/' . $booking->invoice_id)->assertRedirect();
+
+        $this->assertSame(0, Invoice::count());
+        $this->assertSame(0, Booking::count());
+    }
+
+    public function test_freelance_role_filter_matches_secondary_roles_in_multi_role_array(): void
+    {
+        $admin = $this->adminUser();
+
+        User::create([
+            'name' => 'Budi Multi Role',
+            'email' => 'budi@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'fotografer',
+            'roles' => ['fotografer', 'penari'],
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->get('/freelance?role=penari')
+            ->assertOk()
+            ->assertSee('Budi Multi Role');
+    }
+
+    public function test_pricelist_uses_database_packages_and_costumes_crud(): void
+    {
+        Storage::fake('public');
+        $admin = $this->adminUser();
+
+        Package::create([
+            'name' => 'Paket Spesial 4 Penari',
+            'category' => 'penari',
+            'price' => 2000000,
+            'description' => 'Formasi 4 penari kraton',
+            'items' => "4 Penari\nKostum Lengkap",
+            'is_published' => true,
+            'sort' => 1,
+        ]);
+
+        $this->actingAs($admin)->post('/costumes', [
+            'name' => 'Gatotkaca',
+            'category' => 'lakon',
+            'description' => 'Tokoh pewayangan gagah berwibawa.',
+            'photo' => UploadedFile::fake()->image('gatotkaca.png', 300, 300),
+            'is_published' => '1',
+            'sort' => 1,
+        ])->assertRedirect('/costumes');
+
+        $costume = Costume::firstOrFail();
+        $this->assertNotNull($costume->photo);
+
+        $this->get('/price-list')
+            ->assertOk()
+            ->assertSee('Paket Spesial 4 Penari')
+            ->assertSee('Gatotkaca');
+    }
+
+    public function test_h1_whatsapp_reminder_sends_to_assigned_dancer_and_admin_and_is_scheduled_at_1800(): void
+    {
+        $admin = $this->adminUser();
+        VendorProfile::create([
+            'name' => 'Cucuk Lampah IJ Art',
+            'whatsapp' => '081111111111',
+            'wa_gateway_url' => 'https://api.fonnte.com/send',
+            'wa_gateway_token' => 'test-token',
+        ]);
+
+        Http::fake([
+            'https://api.fonnte.com/send' => Http::response(['status' => true], 200),
+        ]);
+
+        $dancer = User::create([
+            'name' => 'Siti Penari',
+            'email' => 'siti@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'penari',
+            'roles' => ['penari'],
+            'phone' => '081299998888',
+            'is_active' => true,
+        ]);
+
+        $invoice = Invoice::create([
+            'number' => Invoice::nextNumber(),
+            'invoice_date' => today(),
+            'client_name' => 'Acara Besok',
+            'client_phone' => '081277776666',
+            'event_type' => 'wedding',
+            'event_date' => today()->addDay(),
+            'event_time' => '09:00',
+            'event_location' => 'Gedung Kesenian',
+            'subtotal' => 1000000,
+            'total' => 1000000,
+        ]);
+        EditorTask::create(['invoice_id' => $invoice->id]);
+        InvoiceTeam::create([
+            'invoice_id' => $invoice->id,
+            'user_id' => $dancer->id,
+            'role' => 'penari',
+            'fee' => 250000,
+        ]);
+
+        $this->artisan('reminders:send-h1')->assertSuccessful();
+
+        Http::assertSentCount(2);
+        $this->assertSame(2, WaReminder::where('status', 'sent')->count());
+        $this->assertDatabaseHas('wa_reminders', [
+            'invoice_id' => $invoice->id,
+            'recipient_type' => 'penari',
+            'phone' => '6281299998888',
+            'status' => 'sent',
+        ]);
+        $this->assertDatabaseHas('wa_reminders', [
+            'invoice_id' => $invoice->id,
+            'recipient_type' => 'admin',
+            'phone' => '6281111111111',
+            'status' => 'sent',
+        ]);
+
+        // Cek jadwal cron Laravel pada pukul 18:00 WIB
+        $events = collect(app(Schedule::class)->events());
+        $match = $events->first(fn ($e) => str_contains($e->command ?? '', 'reminders:send-h1'));
+        $this->assertNotNull($match);
+        $this->assertSame('0 18 * * *', $match->expression);
+        $this->assertSame('Asia/Jakarta', $match->timezone);
+    }
+}

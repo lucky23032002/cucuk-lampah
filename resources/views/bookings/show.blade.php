@@ -1,0 +1,108 @@
+@extends('layouts.app')
+@section('title','Detail Booking '.$booking->code)
+@section('actions')<a href="{{ route('bookings.index') }}" class="btn btn-ghost btn-sm">← Kembali</a>@endsection
+@section('content')
+@if(isset($conflicts) && $conflicts->isNotEmpty())
+    <div class="mb-5 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 shadow-sm">
+        <p class="font-extrabold">⚠ Peringatan Bentrok Jadwal</p>
+        <p class="mt-1 text-xs">Ada jadwal lain pada tanggal @tgl($booking->event_date):</p>
+        <ul class="mt-1.5 list-disc pl-5 text-xs">
+            @foreach($conflicts as $c)
+                <li><a href="{{ route('bookings.show', $c) }}" class="font-bold underline">{{ $c->code }} — {{ $c->client_name }}</a> ({{ $c->event_time ?: 'Jam fleksibel' }} · {{ $c->verification_label }})</li>
+            @endforeach
+        </ul>
+    </div>
+@endif
+
+<div class="grid gap-6 lg:grid-cols-3">
+    <div class="card p-6 lg:col-span-2">
+        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-stone-100 pb-4">
+            <div>
+                <p class="font-mono text-xs font-bold text-amber-700">{{ $booking->code }}</p>
+                <h2 class="mt-1 text-xl font-extrabold text-stone-900">{{ $booking->client_name }}</h2>
+                <p class="text-sm text-stone-500">WhatsApp: {{ $booking->client_phone }}</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <span class="badge border {{ $booking->payment_color }}">{{ $booking->payment_label }}</span>
+                <span class="badge {{ $booking->verification_color }}">{{ $booking->verification_label }}</span>
+            </div>
+        </div>
+
+        <dl class="mt-5 grid gap-4 text-sm sm:grid-cols-2">
+            <div><dt class="label">Tanggal &amp; Jam</dt><dd class="mt-1 font-semibold">@tgl($booking->event_date) · {{ $booking->event_time ?: '-' }}</dd></div>
+            <div><dt class="label">Lokasi</dt><dd class="mt-1 font-semibold">{{ $booking->event_location }}</dd></div>
+            <div><dt class="label">Paket</dt><dd class="mt-1">{{ $booking->package?->name ?: 'Custom / Input Nominal' }}</dd></div>
+            <div><dt class="label">Tokoh / Lakon</dt><dd class="mt-1">{{ $booking->tokoh_lakon ?: '-' }}</dd></div>
+            <div><dt class="label">Tim / Vendor</dt><dd class="mt-1">{{ $booking->team_vendor ?: '-' }}</dd></div>
+        </dl>
+
+        <div class="mt-6 grid gap-3 rounded-2xl bg-kraton-50 p-4 sm:grid-cols-3">
+            <div><p class="label">Jumlah Penari</p><p class="mt-1 text-lg font-extrabold text-stone-900">{{ $booking->dancer_count }}</p></div>
+            <div><p class="label">Total Paket</p><p class="mt-1 text-lg font-extrabold text-stone-900 tabular-nums">@rp($booking->total)</p></div>
+            <div><p class="label">{{ $booking->status === 'diterima' ? 'Sudah Dibayar' : 'Klaim Pembayaran Client' }}</p><p class="mt-1 text-lg font-extrabold {{ $booking->payment_status === 'lunas' ? 'text-emerald-700' : 'text-amber-700' }} tabular-nums">@rp($booking->status === 'diterima' ? ($booking->invoice?->paid ?? ($booking->payment_status === 'booking' ? 0 : $booking->transfer_amount)) : ($booking->payment_choice === 'booking' ? 0 : $booking->transfer_amount))</p></div>
+        </div>
+
+        @if($booking->proof_url)
+            <div class="mt-5 rounded-xl border border-stone-200 bg-stone-50 p-4">
+                <div class="flex items-center justify-between gap-2">
+                    <p class="label">Bukti Transfer dari Client</p>
+                    <a href="{{ $booking->proof_url }}" target="_blank" class="btn btn-ghost btn-sm">Buka File ↗</a>
+                </div>
+                @if(Str::endsWith(strtolower($booking->payment_proof), ['.jpg', '.jpeg', '.png', '.webp']))
+                    <a href="{{ $booking->proof_url }}" target="_blank" class="mt-3 block max-w-xs overflow-hidden rounded-xl border border-stone-200 bg-white">
+                        <img src="{{ $booking->proof_url }}" alt="Bukti transfer {{ $booking->code }}" class="max-h-60 w-full object-contain">
+                    </a>
+                @endif
+            </div>
+        @elseif($booking->payment_choice !== 'booking')
+            <div class="mt-5 rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-xs text-stone-500">
+                Client memilih <b>{{ $booking->payment_label }}</b> tanpa mengunggah file bukti transfer (opsional). Silakan cek mutasi rekening sebelum klik <b>Terima booking</b>.
+            </div>
+        @endif
+
+        @if($booking->notes)
+            <div class="mt-5 rounded-xl border border-stone-200 bg-stone-50 p-4 text-sm">
+                <p class="label">Catatan Client</p>
+                <p class="mt-1 whitespace-pre-line text-stone-700">{{ $booking->notes }}</p>
+            </div>
+        @endif
+
+        @if($booking->invoice && $booking->status === 'diterima' && ($booking->invoice->paid > 0 || $booking->payment_choice !== 'booking'))
+            <div class="mt-5 flex items-center justify-between border-t border-stone-100 pt-4 text-sm">
+                <span class="text-stone-500">Terhubung ke Invoice:</span>
+                <a class="btn btn-ghost btn-sm font-bold text-amber-700" href="{{ route('invoices.show',$booking->invoice) }}">{{ $booking->invoice->number }} →</a>
+            </div>
+        @endif
+    </div>
+
+    <div class="space-y-6">
+        <div class="card h-fit p-6">
+            <h2 class="h2 mb-2 border-b border-stone-100 pb-3">Verifikasi Booking &amp; Pembayaran</h2>
+            <p class="mb-4 text-xs text-stone-500">Untuk DP / Lunas, uang baru masuk ke Dashboard, Kas, Jadwal, Invoice, Pembayaran, dan Kuitansi (jika Lunas) setelah admin menyetujui booking ini.</p>
+            <form method="POST" action="{{ route('bookings.update',$booking) }}" class="space-y-4">
+                @csrf @method('PUT')
+                <div>
+                    <label class="label">Status Verifikasi</label>
+                    <select name="status" class="input">
+                        <option value="diterima" @selected($booking->status==='diterima')>Terima booking &amp; verifikasi</option>
+                        <option value="ditolak" @selected($booking->status==='ditolak')>Tolak booking</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="label">Catatan Admin</label>
+                    <textarea name="admin_note" rows="4" class="input" placeholder="Catatan internal verifikasi...">{{ $booking->admin_note }}</textarea>
+                </div>
+                <button class="btn btn-gold w-full">Simpan Verifikasi</button>
+            </form>
+        </div>
+
+        @if($booking->invoice && $booking->invoice->balance > 0 && $booking->status !== 'ditolak' && (auth()->user()->isAdmin() || auth()->user()->canAccess('payment')))
+            <div class="card h-fit p-6">
+                <h2 class="h2 mb-1">Catat Pembayaran</h2>
+                <p class="mb-4 text-xs text-stone-500">Catat DP atau pelunasan manual agar booking langsung masuk ke Dashboard, Jadwal, Invoice, dan Pembayaran.</p>
+                @include('invoices._payment_form', ['invoice' => $booking->invoice])
+            </div>
+        @endif
+    </div>
+</div>
+@endsection

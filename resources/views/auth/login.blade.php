@@ -15,7 +15,7 @@
         <div class="pointer-events-none absolute -bottom-32 right-0 h-[28rem] w-[28rem] rounded-full bg-amber-600/15 blur-3xl"></div>
 
         {{-- Decorative Logo Overlay Watermark --}}
-        <img src="{{ asset('images/logo-ij-art.png') }}" alt="" aria-hidden="true" class="pointer-events-none absolute -bottom-16 -right-16 h-[28rem] w-[28rem] select-none rounded-full object-contain opacity-[0.14] drop-shadow-[0_0_50px_rgba(223,177,83,0.25)]">
+        <img src="{{ asset('images/logo-ij-art.png') }}" alt="" aria-hidden="true" class="pointer-events-none absolute left-1/2 top-1/2 h-[28rem] w-[28rem] -translate-x-1/2 -translate-y-1/2 select-none rounded-full object-contain opacity-[0.14] drop-shadow-[0_0_50px_rgba(223,177,83,0.25)]">
 
         {{-- Brand Header --}}
         <div class="relative z-10 flex items-center justify-between">

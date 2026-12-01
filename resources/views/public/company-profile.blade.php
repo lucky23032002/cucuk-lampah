@@ -51,15 +51,15 @@
                         Portal Tim
                     </a>
                 @endauth
-                <a href="https://wa.me/6285156268184?text=Halo%20Cucuk%20Lampah%2C%20saya%20ingin%20melakukan%20booking.%20Mohon%20informasi%20lebih%20lanjut."
-                target="_blank"
-                rel="noopener noreferrer"
-                class="btn btn-gold btn-sm rounded-full px-4 py-2 text-xs font-bold shadow-lg shadow-amber-950/40 sm:px-5">
-                    Booking Sekarang →
-                </a>
-                <!-- <a href="{{ route('booking.create') }}" class="btn btn-gold btn-sm rounded-full px-4 py-2 text-xs font-bold shadow-lg shadow-amber-950/40 sm:px-5">
-                    Booking Sekarang →
-                </a> -->
+                @if($bookingWaUrl)
+                    <a href="{{ $bookingWaUrl }}" target="_blank" rel="noopener noreferrer" class="btn btn-gold btn-sm rounded-full px-4 py-2 text-xs font-bold shadow-lg shadow-amber-950/40 sm:px-5">
+                        Booking Sekarang →
+                    </a>
+                @else
+                    <!-- <a href="{{ route('booking.create') }}" class="btn btn-gold btn-sm rounded-full px-4 py-2 text-xs font-bold shadow-lg shadow-amber-950/40 sm:px-5">
+                        Booking Sekarang →
+                    </a> -->
+                @endif
                 <button type="button" @click="mobileOpen = !mobileOpen" class="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-stone-200 transition hover:bg-white/15 md:hidden" aria-label="Menu navigasi">
                     <svg x-show="!mobileOpen" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
                     <svg x-show="mobileOpen" x-cloak class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -112,7 +112,7 @@
                 <p class="mt-3 text-xs font-medium uppercase tracking-widest text-stone-400">Berbasis di {{ $v->city }}</p>
             @endif
             <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
-                <a href="{{ route('booking.create') }}" class="btn btn-gold rounded-full px-7 py-3.5 text-sm font-bold shadow-xl shadow-amber-950/50">
+                <a href="{{ $bookingWaUrl }}" class="btn btn-gold rounded-full px-7 py-3.5 text-sm font-bold shadow-xl shadow-amber-950/50">
                     Booking Jadwal Sekarang →
                 </a>
                 <a href="#visi-misi" class="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10">
@@ -240,7 +240,7 @@
                             <p class="text-xs font-bold uppercase tracking-wider text-amber-800">Siap Merancang Prosesi Anda?</p>
                             <p class="mt-0.5 text-xs text-stone-600">Konsultasikan konsep lakon, formasi penari, dan jadwal acara bersama tim kami.</p>
                         </div>
-                        <a href="{{ route('booking.create') }}" class="btn btn-gold btn-sm rounded-full px-5 py-2.5 text-xs font-bold shadow-md">
+                        <a href="{{ $bookingWaUrl }}" class="btn btn-gold btn-sm rounded-full px-5 py-2.5 text-xs font-bold shadow-md">
                             Booking Sekarang →
                         </a>
                     </div>
@@ -273,7 +273,7 @@
                             <div class="flex flex-1 flex-col p-6">
                                 <h3 class="font-serif text-2xl font-bold text-stone-900">{{ $c->name }}</h3>
                                 @if($c->description)<p class="mt-1.5 flex-1 text-xs leading-relaxed text-stone-500">{{ $c->description }}</p>@else<div class="flex-1"></div>@endif
-                                <a href="{{ route('booking.create', ['lakon' => $c->name]) }}" class="btn btn-ghost btn-sm mt-5 w-full">Booking dengan Tokoh Ini →</a>
+                                <a href="{{ $bookingWaUrl }}" class="btn btn-ghost btn-sm mt-5 w-full" target="_blank" rel="noopener noreferrer">Booking dengan Tokoh Ini →</a>
                             </div>
                         </article>
                     @endforeach
@@ -313,7 +313,7 @@
             <p class="font-serif text-lg font-bold text-stone-900">{{ $v->name }}</p>
             @if($v->address)<p class="mt-1 text-stone-500">{{ $v->address }}</p>@endif
             <div class="mt-4 flex flex-wrap items-center justify-center gap-4">
-                <a href="{{ route('booking.create') }}" class="font-semibold text-amber-700 hover:underline">Form Booking</a>
+                <a href="{{ $bookingWaUrl }}" class="font-semibold text-amber-700 hover:underline">Form Booking</a>
                 @if($v->whatsapp)
                     <span>·</span>
                     <a href="https://wa.me/{{ \App\Models\Invoice::waNumber($v->whatsapp) }}" target="_blank" class="font-semibold text-emerald-700 hover:underline">WhatsApp: {{ $v->whatsapp }}</a>

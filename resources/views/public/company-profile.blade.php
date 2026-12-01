@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Visi, Misi &amp; Katalog · {{ $v->name }}</title>
+    <title>Company Profile · Visi, Misi &amp; Katalog · {{ $v->name }}</title>
     @include('partials.styles')
 </head>
 <body class="relative bg-kraton-50 font-sans text-stone-800">
@@ -13,7 +13,7 @@
         <div class="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-amber-400/70 to-transparent"></div>
         <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
             {{-- Brand --}}
-            <a href="{{ route('public.pricelist') }}" class="group flex items-center gap-3">
+            <a href="{{ route('public.profile') }}" class="group flex items-center gap-3">
                 <div class="relative">
                     <div class="pointer-events-none absolute -inset-1 rounded-full bg-amber-400/20 opacity-0 blur transition group-hover:opacity-100"></div>
                     <img src="{{ $v?->photo_url ?: asset('images/logo-ij-art.png') }}" class="relative h-10 w-10 rounded-full border border-amber-400/60 bg-kraton-950 object-cover shadow-md transition duration-200 group-hover:scale-105" alt="{{ $v->name }}">
@@ -280,7 +280,7 @@
                 </div>
             @else
                 <div class="rounded-3xl border border-dashed border-stone-300 bg-white/80 p-10 text-center text-sm text-stone-500">
-                    Galeri foto tokoh, lakon, dan kostum dapat ditambahkan dari menu admin <b>Price List → Katalog Tokoh &amp; Kostum</b>.
+                    Galeri foto tokoh, lakon, dan kostum dapat ditambahkan dari menu admin <b>Company Profile / Price List → Katalog Tokoh &amp; Kostum</b>.
                 </div>
             @endif
         </section>

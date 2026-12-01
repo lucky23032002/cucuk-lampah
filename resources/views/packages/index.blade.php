@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Paket / Price List')
 @section('actions')
-    <a href="{{ route('public.pricelist') }}" target="_blank" class="btn btn-ghost btn-sm">Lihat Publik ↗</a>
+    <a href="{{ route('public.profile') }}" target="_blank" class="btn btn-ghost btn-sm">Lihat Company Profile ↗</a>
     <a href="{{ route('costumes.index') }}" class="btn btn-ghost btn-sm">Galeri Kostum</a>
     <a href="{{ route('packages.create') }}" class="btn btn-gold btn-sm">+ Paket</a>
 @endsection

@@ -13,7 +13,7 @@
     {{-- Top Navigation Bar --}}
     <nav class="sticky top-0 z-30 border-b border-amber-400/15 bg-kraton-950/95 text-white backdrop-blur-md">
         <div class="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-            <a href="{{ route('public.pricelist') }}" class="group flex items-center gap-3">
+            <a href="{{ route('public.profile') }}" class="group flex items-center gap-3">
                 <img src="{{ $v?->photo_url ?: asset('images/logo-ij-art.png') }}" class="h-10 w-10 rounded-full border border-amber-400/60 bg-kraton-950 object-cover shadow transition group-hover:scale-105" alt="{{ $v->name ?? 'Cucuk Lampah' }}">
                 <div>
                     <span class="block font-serif text-lg font-bold leading-none tracking-wide text-white">{{ $v->name ?? 'Cucuk Lampah' }}</span>
@@ -21,8 +21,8 @@
                 </div>
             </a>
             <div class="flex items-center gap-2 sm:gap-3">
-                <a href="{{ route('public.pricelist') }}" class="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-semibold text-stone-200 transition hover:border-amber-400/40 hover:bg-white/10 hover:text-amber-300">
-                    ← Price List
+                <a href="{{ route('public.profile') }}" class="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-semibold text-stone-200 transition hover:border-amber-400/40 hover:bg-white/10 hover:text-amber-300">
+                    ← Company Profile
                 </a>
                 @auth
                     <a href="{{ route('dashboard') }}" class="hidden rounded-full border border-amber-400/30 bg-amber-500/20 px-3.5 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/30 sm:inline-flex">Dashboard</a>

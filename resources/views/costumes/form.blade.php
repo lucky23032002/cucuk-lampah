@@ -19,7 +19,7 @@
     </div>
     <label class="flex items-center gap-2 text-sm font-medium text-stone-700">
         <input type="checkbox" name="is_published" value="1" @checked(old('is_published', $costume->is_published)) class="h-4 w-4 rounded border-stone-300 text-amber-600">
-        Tampilkan di Price List publik
+        Tampilkan di Company Profile publik
     </label>
     <div class="flex gap-2">
         <button class="btn btn-gold">Simpan</button>

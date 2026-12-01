@@ -136,10 +136,17 @@ class SystemFeaturesTest extends TestCase
         $costume = Costume::firstOrFail();
         $this->assertNotNull($costume->photo);
 
-        $this->get('/price-list')
+        $this->get('/')
             ->assertOk()
             ->assertSee('Paket Spesial 4 Penari')
             ->assertSee('Gatotkaca');
+
+        $this->get('/company-profile')
+            ->assertOk()
+            ->assertSee('Paket Spesial 4 Penari')
+            ->assertSee('Gatotkaca');
+
+        $this->get('/price-list')->assertRedirect('/company-profile');
     }
 
     public function test_h1_whatsapp_reminder_sends_to_assigned_dancer_and_admin_and_is_scheduled_at_1800(): void

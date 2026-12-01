@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Katalog Tokoh / Lakon & Galeri Kostum')
 @section('actions')
-    <a href="{{ route('public.pricelist') }}#katalog" target="_blank" class="btn btn-ghost btn-sm">Lihat Publik ↗</a>
+    <a href="{{ route('public.profile') }}#katalog" target="_blank" class="btn btn-ghost btn-sm">Lihat Company Profile ↗</a>
     <a href="{{ route('costumes.create') }}" class="btn btn-gold btn-sm">+ Tambah Tokoh / Kostum</a>
 @endsection
 @section('content')

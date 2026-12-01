@@ -11,7 +11,7 @@
     </div>
     <x-field name="description" label="Deskripsi singkat" type="textarea" :value="$package->description" />
     <x-field name="items" label="Fasilitas (satu per baris)" type="textarea" :value="$package->items" />
-    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="is_published" value="1" @checked(old('is_published', $package->is_published)) class="rounded"> Tampilkan di Price List publik</label>
+    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="is_published" value="1" @checked(old('is_published', $package->is_published)) class="rounded"> Tampilkan di Company Profile publik</label>
     <div class="flex gap-2"><button class="btn btn-gold">Simpan</button><a href="{{ route('packages.index') }}" class="btn btn-ghost">Batal</a></div>
 </form>
 @endsection

@@ -3,7 +3,7 @@ use App\Http\Controllers\{BookingController, CostumeController, ScheduleControll
 use App\Http\Middleware\Role;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', fn () => redirect()->route('dashboard'));
+Route::get('/', [PublicController::class, 'companyProfile'])->name('home');
 Route::get('/storage/{path}', function (string $path) {
     $base = realpath(storage_path('app/public'));
     $clean = ltrim(str_replace('\\', '/', $path), '/');
@@ -14,7 +14,8 @@ Route::get('/storage/{path}', function (string $path) {
 
     return response()->file($target);
 })->where('path', '.*')->name('storage.public');
-Route::get('/price-list', [PublicController::class, 'priceList'])->name('public.pricelist');
+Route::get('/company-profile', [PublicController::class, 'companyProfile'])->name('public.profile');
+Route::redirect('/price-list', '/company-profile', 301);
 Route::get('/booking', [BookingController::class, 'create'])->name('booking.create');
 Route::post('/booking', [BookingController::class, 'store'])->name('booking.store');
 Route::get('/dokumen/{invoice}', [InvoiceController::class, 'publicDocument'])->middleware('signed')->name('invoices.public.document');

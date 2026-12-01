@@ -65,10 +65,10 @@
             @endforeach
 
             <div class="my-3 border-t border-white/10 pt-3">
-                <a href="{{ route('public.pricelist') }}" target="_blank" class="group flex items-center justify-between rounded-xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-xs font-semibold text-amber-200 transition hover:border-amber-400/50 hover:bg-amber-500/20">
+                <a href="{{ route('public.profile') }}" target="_blank" class="group flex items-center justify-between rounded-xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-xs font-semibold text-amber-200 transition hover:border-amber-400/50 hover:bg-amber-500/20">
                     <span class="flex items-center gap-2.5">
                         <svg class="h-4 w-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
-                        Price List Publik
+                        Company Profile
                     </span>
                     <span class="text-amber-400">↗</span>
                 </a>

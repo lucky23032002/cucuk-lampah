@@ -103,6 +103,9 @@
                     </div>
                 </div>
                 @if($t->deadline)<p class="mt-3 text-xs {{ $t->deadline->isPast() ? 'font-bold text-red-600' : 'text-stone-500' }}">Deadline: @tgl($t->deadline)</p>@endif
+                @if(is_array($t->vendor_instagrams) && count($t->vendor_instagrams) > 0)
+                    <p class="mt-2 text-xs font-medium text-amber-800">📸 {{ count($t->vendor_instagrams) }} IG vendor hari H terisi</p>
+                @endif
                 <div class="mt-4 flex flex-wrap items-center gap-2">
                     <a href="{{ route('editor.edit', $t) }}" class="btn btn-ghost btn-sm">Update link &amp; status</a>
                     @if($myKontenMember && !$myKontenMember->paid_at && !$i->is_event_finished)

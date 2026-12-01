@@ -3,7 +3,7 @@ namespace App\Http\Controllers;
 
 use App\Models\{EditorTask, Invoice, InvoiceTeam};
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\{DB, Storage};
+use Illuminate\Support\Facades\{DB, Schema, Storage};
 
 class EditorController extends Controller
 {
@@ -91,7 +91,21 @@ class EditorController extends Controller
             'foto_file' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf,zip|max:20480',
             'video_file' => 'nullable|file|mimes:mp4,mov,webm,zip|max:102400',
             'photo_status' => "required|in:$s", 'video_status' => "required|in:$s", 'deadline' => 'nullable|date', 'notes' => 'nullable|string',
+            'vendor_ig' => 'nullable|array',
+            'vendor_ig.*' => 'nullable|string|max:150',
         ]);
+        $vendorIg = collect($r->input('vendor_ig', []))
+            ->only(array_keys(EditorTask::VENDOR_IG_FIELDS))
+            ->map(fn ($v) => trim((string) $v))
+            ->filter(fn ($v) => $v !== '')
+            ->all();
+        unset($data['vendor_ig']);
+
+        if (Schema::hasColumn('editor_tasks', 'vendor_instagrams')) {
+            $data['vendor_instagrams'] = count($vendorIg) ? $vendorIg : null;
+        } elseif (count($vendorIg) > 0) {
+            return back()->withErrors('Database belum diperbarui untuk menyimpan IG vendor. Silakan jalankan: php artisan migrate')->withInput();
+        }
         if ($r->hasFile('foto_file')) {
             if ($task->foto_file) Storage::disk('public')->delete($task->foto_file);
             $data['foto_file'] = $r->file('foto_file')->store('content/foto','public');

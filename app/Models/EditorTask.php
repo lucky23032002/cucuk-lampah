@@ -6,8 +6,36 @@ use Illuminate\Support\Collection;
 class EditorTask extends BaseModel
 {
     const STATUS = ['belum' => 'Belum', 'proses' => 'Proses', 'selesai' => 'Selesai'];
-    protected function casts(): array { return ['deadline' => 'date']; }
+    const VENDOR_IG_FIELDS = [
+        'ig_pengantin' => 'IG Pengantin',
+        'mua' => 'MUA',
+        'fg_vg' => 'FG / VG',
+        'dekorasi' => 'Dekorasi',
+        'lighting' => 'Lighting',
+        'venue' => 'Venue',
+        'catering' => 'Catering',
+        'attire' => 'Attire',
+        'mc' => 'MC',
+        'entertainment' => 'Entertainment',
+        'sound_sistem' => 'Sound Sistem',
+        'wo' => 'WO',
+        'lainnya' => 'Vendor Lainnya',
+    ];
+    protected function casts(): array { return ['deadline' => 'date', 'vendor_instagrams' => 'array']; }
     public function invoice() { return $this->belongsTo(Invoice::class); }
+
+    public static function instagramUrl(?string $value): ?string
+    {
+        $v = trim((string) $value);
+        if ($v === '') {
+            return null;
+        }
+        if (preg_match('~^https?://~i', $v)) {
+            return $v;
+        }
+        $handle = ltrim($v, '@/');
+        return $handle !== '' ? 'https://instagram.com/' . $handle : null;
+    }
 
     public static function availableForClaim(?string $search = null): Collection
     {

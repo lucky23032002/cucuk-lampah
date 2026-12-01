@@ -33,7 +33,14 @@
                         <td class="td text-right font-bold tabular-nums">@rp($i->total)</td>
                         <td class="td text-right tabular-nums">@rp($i->balance)</td>
                         <td class="td"><span class="badge {{ $i->status_class }}">{{ $i->status_label }}</span></td>
-                        <td class="td whitespace-nowrap text-right"><a href="{{ route('invoices.show', $i) }}" class="btn btn-ghost btn-sm">Detail</a></td>
+                        <td class="td whitespace-nowrap text-right">
+                            <div class="inline-flex items-center gap-1.5">
+                                @if(auth()->user()->isAdmin())
+                                    <a href="{{ route('invoices.edit', $i) }}" class="btn btn-ghost btn-sm border-amber-200 text-amber-700 hover:border-amber-400 hover:bg-amber-50">Edit</a>
+                                @endif
+                                <a href="{{ route('invoices.show', $i) }}" class="btn btn-ghost btn-sm">Detail</a>
+                            </div>
+                        </td>
                     </tr>
                 @empty
                     <tr><td colspan="7" class="td py-12 text-center text-stone-400">Belum ada invoice untuk client / penyewa.</td></tr>

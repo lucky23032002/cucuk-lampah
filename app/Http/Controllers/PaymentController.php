@@ -11,13 +11,40 @@ class PaymentController extends Controller
 {
     public function index(Request $r)
     {
-        $status = $r->input('status', 'all');
+        $status = (string) $r->input('status', 'all');
+        $month = trim((string) $r->input('month', ''));
+        $hasMonth = (bool) preg_match('/^\d{4}-\d{2}$/', $month);
+        if (!$hasMonth) {
+            $month = '';
+        }
+        $search = trim((string) $r->input('q', ''));
         $u = auth()->user();
-        $invoices = Invoice::financial()->with('booking')->withSum('payments', 'amount')->filterStatus($status === 'all' ? null : $status)
+
+        $baseQuery = Invoice::financial()
+            ->with('booking')
+            ->withSum('payments', 'amount')
             ->when(!$u->isAdmin() && !$u->canAccess('payment'), fn ($q) => $q->whereHas('team', fn ($t) => $t->where('user_id', $u->id)))
-            ->when($r->q, fn ($q, $s) => $q->where(fn ($w) => $w->where('client_name', 'like', "%$s%")->orWhere('number', 'like', "%$s%")))
-            ->orderBy('event_date')->orderBy('id')->paginate(15)->withQueryString();
-        return view('payments.index', compact('invoices', 'status'));
+            ->when($hasMonth, fn ($q) => $q->whereYear('invoice_date', substr($month, 0, 4))->whereMonth('invoice_date', substr($month, 5, 2)))
+            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w->where('client_name', 'like', "%$search%")->orWhere('number', 'like', "%$search%")));
+
+        $summaryInvoices = (clone $baseQuery)->get();
+        $counts = [
+            'all' => $summaryInvoices->count(),
+            'open' => $summaryInvoices->filter(fn ($i) => $i->balance > 0)->count(),
+            'belum' => $summaryInvoices->filter(fn ($i) => $i->paid <= 0 && $i->balance > 0)->count(),
+            'dp' => $summaryInvoices->filter(fn ($i) => $i->paid > 0 && $i->balance > 0)->count(),
+            'lunas' => $summaryInvoices->filter(fn ($i) => $i->balance <= 0)->count(),
+        ];
+        $totalPiutang = (int) $summaryInvoices->sum('balance');
+
+        $invoices = (clone $baseQuery)
+            ->filterStatus($status === 'all' ? null : $status)
+            ->orderBy('event_date')
+            ->orderBy('id')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('payments.index', compact('invoices', 'status', 'month', 'search', 'counts', 'totalPiutang'));
     }
 
     public function store(Request $r, Invoice $invoice)

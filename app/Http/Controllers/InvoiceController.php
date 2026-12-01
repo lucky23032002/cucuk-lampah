@@ -1,19 +1,20 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\{EditorTask, Invoice, InvoiceTeam, JournalEntry, Package, Partner, User};
+use App\Models\{Account, Booking, Costume, EditorTask, Invoice, InvoiceTeam, JournalEntry, Partner, Payment, User};
 use App\Services\Ledger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class InvoiceController extends Controller
 {
     public function index(Request $r)
     {
         $u = auth()->user();
-        $invoices = Invoice::financial()->withSum('payments', 'amount')->with(['partner', 'booking'])
+        $invoices = Invoice::scheduled()->withSum('payments', 'amount')->with(['partner', 'booking'])
             ->when(!$u->isAdmin() && !$u->canAccess('invoice'), fn ($q) => $q->whereHas('team', fn ($t) => $t->where('user_id', $u->id)))
             ->filterStatus($r->status)
             ->when($r->q, fn ($q, $s) => $q->where(fn ($w) => $w->where('client_name', 'like', "%$s%")->orWhere('number', 'like', "%$s%")))
@@ -30,7 +31,7 @@ class InvoiceController extends Controller
     public function store(Request $r)
     {
         $inv = $this->save($r);
-        return redirect()->route('invoices.show', $inv)->with('ok', 'Invoice dibuat. Silakan catat DP bila sudah ada.');
+        return redirect()->route('invoices.show', $inv)->with('ok', $inv->paid > 0 ? 'Invoice & pembayaran berhasil disimpan.' : 'Invoice dibuat. Silakan catat DP bila sudah ada.');
     }
 
     public function show(Invoice $invoice)
@@ -78,6 +79,14 @@ class InvoiceController extends Controller
     {
         $this->authorizeRead($invoice);
         return view('invoices.mou', ['invoice' => $invoice->load(['items', 'payments', 'package', 'booking'])]);
+    }
+
+    public function publicDocument(Invoice $invoice)
+    {
+        return view('invoices.print', [
+            'invoice' => $invoice->load(['items', 'payments', 'package', 'booking']),
+            'isPublic' => true,
+        ]);
     }
 
     public function payTeam(Request $r, Invoice $invoice, InvoiceTeam $member)
@@ -128,18 +137,62 @@ class InvoiceController extends Controller
 
     private function form(Invoice $invoice)
     {
-        $items = old('items', $invoice->exists ? $invoice->items->map(fn ($i) => Arr::only($i->toArray(), ['description', 'qty', 'price']))->all() : []);
+        $invoice->loadMissing('booking');
+        $rawItems = $invoice->exists ? $invoice->items->map(fn ($i) => Arr::only($i->toArray(), ['description', 'qty', 'price']))->all() : [];
+        $partnerItemIdx = collect($rawItems)->search(fn ($i) => str_starts_with((string) ($i['description'] ?? ''), 'Jasa Partner:'));
+        $existingPartnerClientFee = 0;
+        if ($partnerItemIdx !== false) {
+            $existingPartnerClientFee = (int) ($rawItems[$partnerItemIdx]['price'] ?? 0);
+            unset($rawItems[$partnerItemIdx]);
+        }
+
+        $items = old('items', array_values($rawItems));
         $team = old('team', $invoice->exists ? $invoice->team->map(fn ($m) => ['user_id' => (string) $m->user_id, 'fee' => $m->fee])->all() : []);
+        $defaultBookingCode = old('booking_code', $invoice->exists ? ($invoice->booking?->code ?? '') : Booking::nextCode());
+        $defaultNotes = old('notes', $invoice->exists
+            ? $invoice->notes
+            : ($defaultBookingCode ? 'Dibuat otomatis dari booking ' . $defaultBookingCode : ''));
+        $bookedSlots = Invoice::scheduled()
+            ->whereNotNull('event_date')
+            ->whereDate('event_date', '>=', today())
+            ->when($invoice->exists, fn ($q) => $q->whereKeyNot($invoice->id))
+            ->orderBy('event_date')
+            ->get(['event_date', 'event_time'])
+            ->map(fn ($i) => [
+                'date' => $i->event_date->format('Y-m-d'),
+                'time' => trim((string) ($i->event_time ?? '')),
+            ])
+            ->values()
+            ->all();
+
+        $partners = Partner::orderBy('name')->get();
         $init = [
-            'items' => array_values($items), 'team' => array_values($team),
-            'discount' => old('discount', $invoice->discount ?? 0),
-            'package_id' => (string) old('package_id', $invoice->package_id),
-            'packages' => Package::orderBy('category')->orderBy('name')->get(['id', 'name', 'category', 'price']),
+            'items' => array_values($items),
+            'team' => array_values($team),
+            'discount' => (int) old('discount', $invoice->discount ?? 0),
+            'partner_id' => (string) old('partner_id', $invoice->partner_id),
+            'partner_client_fee' => (int) old('partner_client_fee', $existingPartnerClientFee),
+            'partners' => $partners->map(fn (Partner $p) => [
+                'id' => (string) $p->id,
+                'name' => $p->name,
+                'type' => $p->type,
+                'fee_type' => $p->fee_type,
+                'fee_value' => (float) $p->fee_value,
+            ])->values()->all(),
+            'tokoh_lakon' => (string) old('tokoh_lakon', $invoice->booking?->tokoh_lakon ?? (array_key_exists((string) $invoice->event_type, \App\Models\Package::CATEGORIES) ? '' : ($invoice->event_type ?? ''))),
+            'booking_code' => (string) $defaultBookingCode,
+            'notes' => (string) $defaultNotes,
+            'paid_amount' => $invoice->exists ? (int) $invoice->paid : 0,
+            'payment_choice' => old('payment_choice', 'belum'),
+            'dp_amount' => (int) old('dp_amount', 0),
+            'booked_slots' => $bookedSlots,
         ];
         return view('invoices.form', [
-            'invoice' => $invoice, 'init' => $init,
-            'packages' => Package::orderBy('category')->orderBy('name')->get(),
-            'partners' => Partner::orderBy('name')->get(),
+            'invoice' => $invoice,
+            'init' => $init,
+            'defaultMou' => Invoice::defaultMou(),
+            'costumes' => Costume::where('is_published', true)->orderBy('sort')->orderBy('id')->get(),
+            'partners' => $partners,
             'staff' => User::where('is_active', true)->orderBy('role')->orderBy('name')->get(),
         ]);
     }
@@ -149,27 +202,75 @@ class InvoiceController extends Controller
         $d = $r->validate([
             'invoice_date' => 'required|date', 'due_date' => 'nullable|date',
             'client_name' => 'required|string|max:255', 'client_phone' => 'nullable|string|max:30', 'client_address' => 'nullable|string',
-            'event_type' => 'nullable|string|max:100', 'event_date' => 'nullable|date', 'event_time' => 'nullable|string|max:50', 'event_location' => 'nullable|string|max:255',
-            'package_id' => 'nullable|exists:packages,id', 'partner_id' => 'nullable|exists:partners,id',
-            'discount' => 'nullable|integer|min:0', 'partner_fee' => 'nullable|integer|min:0', 'notes' => 'nullable|string', 'mou_clauses' => 'nullable|string',
+            'tokoh_lakon' => 'nullable|string|max:255', 'booking_code' => 'nullable|string|max:50',
+            'event_date' => 'nullable|date', 'event_time' => 'nullable|string|max:50', 'event_location' => 'nullable|string|max:255',
+            'partner_id' => 'nullable|exists:partners,id',
+            'discount' => 'nullable|integer|min:0', 'partner_client_fee' => 'nullable|integer|min:0', 'notes' => 'nullable|string', 'mou_clauses' => 'nullable|string',
             'items' => 'required|array|min:1', 'items.*.description' => 'required|string|max:255',
             'items.*.qty' => 'required|integer|min:1', 'items.*.price' => 'required|integer|min:0',
             'team' => 'nullable|array', 'team.*.user_id' => 'required|exists:users,id', 'team.*.fee' => 'nullable|integer|min:0',
+            'payment_choice' => 'nullable|in:belum,dp,lunas',
+            'dp_amount' => 'nullable|integer|min:0',
+            'payment_method' => 'nullable|in:tunai,transfer',
+            'proof' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
         ], [], ['items.*.description' => 'nama item', 'items.*.qty' => 'qty', 'items.*.price' => 'harga', 'team.*.user_id' => 'anggota tim']);
 
-        $subtotal = (int) collect($d['items'])->sum(fn ($i) => $i['qty'] * $i['price']);
+        $effectivePartnerId = $invoice?->partner_fee_paid_at ? $invoice->partner_id : ($d['partner_id'] ?? null);
+        $partner = !empty($effectivePartnerId) ? Partner::find($effectivePartnerId) : null;
+        $partnerClientFee = $partner ? max((int) ($d['partner_client_fee'] ?? 0), 0) : 0;
+
+        $itemsToSave = collect($d['items'])
+            ->reject(fn ($i) => str_starts_with(trim((string) ($i['description'] ?? '')), 'Jasa Partner:'))
+            ->map(fn ($i) => Arr::only($i, ['description', 'qty', 'price']))
+            ->values();
+
+        if ($partner && $partnerClientFee > 0) {
+            $itemsToSave->push([
+                'description' => 'Jasa Partner: ' . $partner->name . ($partner->type ? ' (' . $partner->type . ')' : ''),
+                'qty' => 1,
+                'price' => $partnerClientFee,
+            ]);
+        }
+
+        $subtotal = (int) $itemsToSave->sum(fn ($i) => $i['qty'] * $i['price']);
         $discount = min((int) ($d['discount'] ?? 0), $subtotal);
         $total = $subtotal - $discount;
-        $partner = !empty($d['partner_id']) ? Partner::find($d['partner_id']) : null;
 
-        $attrs = array_merge(Arr::except($d, ['items', 'team']), [
+        $paymentChoice = !$invoice ? ($d['payment_choice'] ?? 'belum') : 'belum';
+        $payAmount = 0;
+        if (!$invoice && $paymentChoice === 'lunas') {
+            $payAmount = $total;
+        } elseif (!$invoice && $paymentChoice === 'dp') {
+            $payAmount = (int) ($d['dp_amount'] ?? 0);
+            if ($payAmount <= 0 || $payAmount >= $total) {
+                throw ValidationException::withMessages([
+                    'dp_amount' => 'Nominal DP harus lebih dari Rp0 dan kurang dari total tagihan.',
+                ]);
+            }
+        }
+
+        $bookingCode = trim((string) ($d['booking_code'] ?? ''));
+        $notes = trim((string) ($d['notes'] ?? ''));
+        if (!$invoice && $notes === '' && $bookingCode !== '') {
+            $notes = 'Dibuat otomatis dari booking ' . $bookingCode;
+        }
+
+        $tokohLakon = trim((string) ($d['tokoh_lakon'] ?? ''));
+        $attrs = array_merge(Arr::except($d, ['items', 'team', 'tokoh_lakon', 'booking_code', 'partner_client_fee', 'payment_choice', 'dp_amount', 'payment_method', 'proof']), [
+            'event_type' => $tokohLakon !== '' ? $tokohLakon : ($invoice?->event_type ?: 'penari'),
+            'notes' => $notes !== '' ? $notes : null,
             'subtotal' => $subtotal, 'discount' => $discount, 'total' => $total,
-            'partner_fee' => $partner ? ($d['partner_fee'] ?? $partner->calcFee($total)) : 0,
+            'partner_fee' => $partner ? $partner->calcFee($total) : 0,
             'mou_clauses' => $d['mou_clauses'] ?: Invoice::defaultMou(),
         ]);
         if ($invoice?->partner_fee_paid_at) unset($attrs['partner_fee'], $attrs['partner_id']); // fee sudah dibayar, kunci
 
-        DB::transaction(function () use ($d, $attrs, &$invoice) {
+        $proofPath = (!$invoice && $payAmount > 0 && $r->hasFile('proof'))
+            ? $r->file('proof')->store('proofs', 'public')
+            : null;
+
+        DB::transaction(function () use ($d, $attrs, $itemsToSave, $paymentChoice, $payAmount, $proofPath, &$invoice) {
+            $isNew = !$invoice;
             if ($invoice) {
                 $invoice->update($attrs);
                 $invoice->items()->delete();
@@ -177,7 +278,7 @@ class InvoiceController extends Controller
                 $invoice = Invoice::create($attrs + ['number' => Invoice::nextNumber(), 'created_by' => auth()->id()]);
                 EditorTask::create(['invoice_id' => $invoice->id]);
             }
-            foreach ($d['items'] as $i) $invoice->items()->create(Arr::only($i, ['description', 'qty', 'price']));
+            foreach ($itemsToSave as $i) $invoice->items()->create($i);
 
             $locked = $invoice->team()->whereNotNull('paid_at')->pluck('user_id')->all();
             $invoice->team()->whereNull('paid_at')->delete();
@@ -187,6 +288,31 @@ class InvoiceController extends Controller
                 if (in_array($m['user_id'], $seen) || !isset($users[$m['user_id']])) continue;
                 $seen[] = $m['user_id'];
                 $invoice->team()->create(['user_id' => $m['user_id'], 'role' => $users[$m['user_id']]->role, 'fee' => (int) ($m['fee'] ?? 0)]);
+            }
+
+            if ($isNew && $payAmount > 0) {
+                $method = $d['payment_method'] ?? 'transfer';
+                $payment = $invoice->payments()->create([
+                    'receipt_number' => Payment::nextNumber(),
+                    'paid_at' => $d['invoice_date'],
+                    'amount' => $payAmount,
+                    'type' => $paymentChoice === 'lunas' ? 'pelunasan' : 'dp',
+                    'method' => $method,
+                    'note' => 'Dicatat saat pembuatan invoice',
+                    'created_by' => auth()->id(),
+                    'proof' => $proofPath,
+                ]);
+                $cashCode = $method === 'tunai' ? '1101' : '1102';
+                if (Account::idOf($cashCode) && Account::idOf('4101')) {
+                    $entry = Ledger::post(
+                        $d['invoice_date'],
+                        "Pembayaran {$payment->type_label} {$invoice->number} - {$invoice->client_name}",
+                        [[$cashCode, $payAmount, 0], ['4101', 0, $payAmount]],
+                        'payment',
+                        $payment->id
+                    );
+                    $payment->update(['journal_entry_id' => $entry->id]);
+                }
             }
         });
         return $invoice;

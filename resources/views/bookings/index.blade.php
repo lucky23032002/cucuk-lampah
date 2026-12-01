@@ -2,50 +2,256 @@
 @section('title','Booking Masuk')
 @section('content')
 @php
-    $byDate = $calendarBookings->groupBy(fn($b) => $b->event_date->format('Y-m-d'));
+    $byDate = $calendarBookings->groupBy('date_key');
     $prevMonth = $start->copy()->subMonth()->format('Y-m');
     $nextMonth = $start->copy()->addMonth()->format('Y-m');
     $todayKey = now()->format('Y-m-d');
 @endphp
-<div class="card mb-6 p-5">
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+@if(auth()->user()->canAccess('booking') && ($pendingBookingCount ?? 0) > 0)
+<div class="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-300 bg-amber-50/90 px-5 py-4 shadow-sm">
+    <div class="flex items-start gap-3">
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-base text-white shadow-sm">🔔</span>
         <div>
-            <h2 class="h2">Kalender Booking</h2>
-            <p class="mt-0.5 text-xs text-stone-500">Warna menunjukkan status pilihan pembayaran dari client.</p>
+            <p class="text-sm font-extrabold text-amber-950">{{ $pendingBookingCount }} Booking Menunggu Verifikasi</p>
+            <p class="mt-0.5 text-xs text-amber-900/80">
+                Perlu dicek: <b>{{ $pendingBookings->pluck('client_name')->take(3)->join(', ') }}</b>@if($pendingBookingCount > 3), dll.@endif
+            </p>
         </div>
-        <div class="flex items-center gap-1.5 rounded-xl border border-stone-200 bg-kraton-50 p-1">
-            <a class="btn btn-ghost btn-sm border-0 bg-transparent shadow-none hover:bg-white" href="{{ route('bookings.index',['month'=>$prevMonth]) }}">←</a>
-            <strong class="min-w-36 text-center text-sm font-extrabold text-stone-800">{{ $start->translatedFormat('F Y') }}</strong>
-            <a class="btn btn-ghost btn-sm border-0 bg-transparent shadow-none hover:bg-white" href="{{ route('bookings.index',['month'=>$nextMonth]) }}">→</a>
-            <a class="btn btn-gold btn-sm ml-1" href="{{ route('bookings.index',['month'=>now()->format('Y-m')]) }}">Hari ini</a>
+    </div>
+    <div class="flex flex-wrap gap-2">
+        @if($pendingBookings->first())
+            <a href="{{ route('bookings.show', $pendingBookings->first()) }}" class="btn btn-gold btn-sm">Verifikasi Terbaru →</a>
+        @endif
+    </div>
+</div>
+@endif
+<div class="card mb-6 p-5">
+    <div id="calendarHeader" class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <div class="flex flex-wrap items-center gap-2">
+                <h2 class="h2">Kalender Booking</h2>
+                @unless(auth()->user()->canAccess('booking'))
+                    <span class="badge bg-stone-100 text-stone-600">Hanya Lihat (Informasi)</span>
+                @endunless
+            </div>
+            <p class="mt-0.5 text-xs text-stone-500">Warna menunjukkan status pilihan pembayaran dari client &amp; info partner terkait.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <select onchange="window.filterBookingDate(this.value)" aria-label="Filter partner di kalender" class="input mt-0 w-48 py-1.5 text-xs font-semibold">
+                <option value="{{ route('bookings.index', array_filter(['month'=>$month, 'date'=>$dateFilter ?: null])) }}">Semua Partner</option>
+                @foreach($partners as $p)
+                    <option value="{{ route('bookings.index', array_filter(['month'=>$month, 'date'=>$dateFilter ?: null, 'partner_id'=>$p->id])) }}" @selected((string)$partnerFilter === (string)$p->id)>
+                        {{ $p->name }} ({{ $p->type }})
+                    </option>
+                @endforeach
+            </select>
+            <div class="flex items-center gap-1.5 rounded-xl border border-stone-200 bg-kraton-50 p-1">
+                <a class="btn btn-ghost btn-sm border-0 bg-transparent shadow-none hover:bg-white" href="{{ route('bookings.index', array_filter(['month'=>$prevMonth, 'date'=>$dateFilter ?: null, 'partner_id'=>$partnerFilter ?: null])) }}">←</a>
+                <strong class="min-w-36 text-center text-sm font-extrabold text-stone-800">{{ $start->translatedFormat('F Y') }}</strong>
+                <a class="btn btn-ghost btn-sm border-0 bg-transparent shadow-none hover:bg-white" href="{{ route('bookings.index', array_filter(['month'=>$nextMonth, 'date'=>$dateFilter ?: null, 'partner_id'=>$partnerFilter ?: null])) }}">→</a>
+                <a class="btn btn-gold btn-sm ml-1" href="{{ route('bookings.index', array_filter(['month'=>now()->format('Y-m'), 'partner_id'=>$partnerFilter ?: null])) }}">Hari ini</a>
+            </div>
         </div>
     </div>
     <div class="mb-4 flex flex-wrap gap-4 text-xs font-medium text-stone-600">
-        <span class="inline-flex items-center gap-2"><i class="h-3 w-3 rounded-full bg-stone-400"></i> Booking saja / tanpa DP</span>
+        <span class="inline-flex items-center gap-2"><i class="h-3 w-3 rounded-full bg-stone-400"></i> Booking saja / belum bayar</span>
         <span class="inline-flex items-center gap-2"><i class="h-3 w-3 rounded-full bg-amber-400"></i> DP / belum lunas</span>
         <span class="inline-flex items-center gap-2"><i class="h-3 w-3 rounded-full bg-emerald-500"></i> Lunas</span>
+        <span class="inline-flex items-center gap-2"><i class="h-3 w-3 rounded-full bg-red-500"></i> Selesai acara &amp; lunas</span>
     </div>
-    <div class="grid grid-cols-7 overflow-hidden rounded-2xl border border-stone-200 text-center text-xs font-semibold">
+    <div id="calendarGrid" class="grid grid-cols-7 overflow-hidden rounded-2xl border border-stone-200 text-center text-xs font-semibold">
         @foreach(['Sen','Sel','Rab','Kam','Jum','Sab','Min'] as $wd)
             <div class="bg-stone-100/80 py-2.5 text-[11px] font-bold uppercase tracking-wider text-stone-500">{{ $wd }}</div>
         @endforeach
         @foreach($calendarDays as $day)
-            @php $dateKey=$day->format('Y-m-d'); $dayBookings=$byDate->get($dateKey,collect()); $inMonth=$day->month===$start->month; $isToday=$dateKey===$todayKey; @endphp
-            <div class="min-h-28 border-t border-r border-stone-200/80 p-1.5 text-left transition {{ $inMonth?'bg-white':'bg-stone-50/70 text-stone-300' }} {{ $isToday ? 'ring-2 ring-inset ring-amber-400 bg-amber-50/20' : '' }}">
+            @php
+                $dateKey = $day->format('Y-m-d');
+                $dayBookings = $byDate->get($dateKey, collect());
+                $inMonth = $day->month === $start->month;
+                $isToday = $dateKey === $todayKey;
+                $isSelected = $dateFilter === $dateKey;
+                $toggleUrl = route('bookings.index', array_filter([
+                    'month' => $day->format('Y-m'),
+                    'date' => $isSelected ? null : $dateKey,
+                    'partner_id' => $partnerFilter ?: null,
+                ]));
+            @endphp
+            <div data-date-url="{{ $toggleUrl }}" onclick="if(!event.target.closest('a')) window.filterBookingDate(this.dataset.dateUrl)" class="min-h-28 cursor-pointer border-t border-r border-stone-200/80 p-1.5 text-left transition {{ $inMonth ? 'bg-white hover:bg-amber-50/35' : 'bg-stone-50/70 text-stone-300 hover:bg-stone-100/70' }} {{ $isSelected ? 'ring-2 ring-inset ring-stone-900 bg-amber-50/60' : ($isToday ? 'ring-2 ring-inset ring-amber-400 bg-amber-50/20' : '') }}">
                 <div class="mb-1.5 flex items-center justify-between">
-                    <span class="inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold {{ $isToday ? 'bg-amber-600 text-white' : '' }}">{{ $day->day }}</span>
+                    <a href="{{ $toggleUrl }}" onclick="event.preventDefault(); window.filterBookingDate(this.href)" title="{{ $isSelected ? 'Klik lagi untuk menampilkan semua booking' : 'Tampilkan booking tanggal ' . $day->translatedFormat('d M Y') }}" class="inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold transition {{ $isSelected ? 'bg-stone-900 text-amber-300 shadow-sm' : ($isToday ? 'bg-amber-600 text-white' : 'hover:bg-stone-200/70') }}">{{ $day->day }}</a>
+                    @if($dayBookings->isNotEmpty())
+                        <span class="text-[10px] font-bold {{ $isSelected ? 'text-stone-900' : 'text-stone-400' }}">{{ $dayBookings->count() }}</span>
+                    @endif
                 </div>
                 @foreach($dayBookings as $b)
-                    @php $color=match($b->payment_status){'lunas'=>'bg-emerald-100 text-emerald-800 border-emerald-400 hover:bg-emerald-200','dp'=>'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100',default=>'bg-stone-100 text-stone-700 border-stone-200 hover:bg-stone-200'}; @endphp
-                    <a href="{{ route('bookings.show',$b) }}" title="{{ $b->client_name }} · {{ $b->payment_label }}" class="mb-1 block truncate rounded-lg border px-2 py-1 text-[10px] font-bold transition {{ $color }}">{{ $b->event_time ? $b->event_time.' ' : '' }}{{ $b->client_name }}</a>
+                    @php
+                        $color = match($b->calendar_status) {
+                            'selesai_lunas' => 'bg-red-100 text-red-800 border-red-400 hover:bg-red-200',
+                            'lunas' => 'bg-emerald-100 text-emerald-800 border-emerald-400 hover:bg-emerald-200',
+                            'dp' => 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100',
+                            default => 'bg-stone-100 text-stone-700 border-stone-200 hover:bg-stone-200',
+                        };
+                    @endphp
+                    @if($b->url)
+                        <a href="{{ $b->url }}" title="{{ $b->client_name }} · {{ $b->status_title }}{{ $b->partner_label ? ' · Partner: ' . $b->partner_label : '' }}" class="mb-1 block rounded-lg border px-2 py-1 text-[10px] font-bold transition {{ $color }}">
+                            <span class="block truncate">{{ $b->event_time ? $b->event_time.' ' : '' }}{{ $b->client_name }}</span>
+                            @if($b->partner_label)
+                                <span class="block truncate text-[9px] font-semibold opacity-80">Partner: {{ $b->partner_label }}</span>
+                            @endif
+                        </a>
+                    @else
+                        <div title="{{ $b->client_name }} · {{ $b->status_title }}{{ $b->partner_label ? ' · Partner: ' . $b->partner_label : '' }}" class="mb-1 block rounded-lg border px-2 py-1 text-[10px] font-bold {{ $color }}">
+                            <span class="block truncate">{{ $b->event_time ? $b->event_time.' ' : '' }}{{ $b->client_name }}</span>
+                            @if($b->partner_label)
+                                <span class="block truncate text-[9px] font-semibold opacity-80">Partner: {{ $b->partner_label }}</span>
+                            @endif
+                        </div>
+                    @endif
                 @endforeach
             </div>
         @endforeach
     </div>
 </div>
 
+@if(auth()->user()->isEditor())
+<div class="card mb-6 overflow-hidden">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 bg-amber-50/40 px-5 py-4">
+        <div>
+            <div class="flex flex-wrap items-center gap-2">
+                <h2 class="h2">Job Konten yang Diambil</h2>
+                <span class="badge bg-amber-100 text-amber-800">{{ $claimedJobs->count() }} job</span>
+            </div>
+            <p class="mt-0.5 text-xs text-stone-500">Daftar job konten yang sudah Anda ambil atau ditugaskan beserta progres foto &amp; video.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            @if(($availableJobsCount ?? 0) > 0)
+                <a href="{{ route('editor.index', ['tab' => 'available']) }}" class="btn btn-gold btn-sm">
+                    Ambil Job Tersedia ({{ $availableJobsCount }}) →
+                </a>
+            @endif
+            <a href="{{ route('editor.index') }}" class="btn btn-ghost btn-sm">Buka Editor Konten</a>
+        </div>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full">
+            <thead class="border-b border-stone-200 bg-stone-50/80">
+                <tr>
+                    <th class="th">Invoice / Kode</th>
+                    <th class="th">Klien &amp; Acara</th>
+                    <th class="th">Jadwal &amp; Lokasi</th>
+                    <th class="th">Progres Konten</th>
+                    <th class="th text-right">Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                @php
+                    $jobSt = ['belum' => 'bg-red-100 text-red-700', 'proses' => 'bg-amber-100 text-amber-700', 'selesai' => 'bg-emerald-100 text-emerald-700'];
+                @endphp
+                @forelse($claimedJobs as $t)
+                    @php
+                        $inv = $t->invoice;
+                        if (!$inv) continue;
+                        $myKontenMember = $inv->team->first(fn ($m) => $m->user_id === auth()->id() && $m->role === 'konten');
+                    @endphp
+                    <tr class="border-b border-stone-100 transition last:border-0 hover:bg-amber-50/40">
+                        <td class="td">
+                            <span class="font-mono text-xs font-bold text-amber-800">{{ $inv->number }}</span>
+                            @if($inv->booking)
+                                <br><span class="font-mono text-[11px] text-stone-500">{{ $inv->booking->code }}</span>
+                            @endif
+                        </td>
+                        <td class="td">
+                            <span class="font-semibold text-stone-900">{{ $inv->client_name }}</span>
+                            <br><span class="text-xs text-stone-500">{{ $inv->booking?->tokoh_lakon ?: $inv->event_type_label }}</span>
+                            @if($inv->partner)
+                                <br><span class="text-[11px] font-semibold text-purple-700">Partner: {{ $inv->partner->name }} ({{ $inv->partner->type }})</span>
+                            @endif
+                        </td>
+                        <td class="td">
+                            <span class="text-xs font-semibold text-stone-800">
+                                @if($inv->event_date)@tgl($inv->event_date)@else - @endif {{ $inv->event_time }}
+                            </span>
+                            @if($inv->event_location)
+                                <br><span class="text-xs text-stone-500">{{ $inv->event_location }}</span>
+                            @endif
+                            <div class="mt-1">
+                                @if($inv->is_event_finished)
+                                    <span class="badge bg-stone-100 text-stone-600">Acara Selesai</span>
+                                @else
+                                    <span class="badge bg-emerald-100 text-emerald-700">Sebelum / Hari H</span>
+                                @endif
+                            </div>
+                        </td>
+                        <td class="td">
+                            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                                <span class="badge {{ $jobSt[$t->photo_status] ?? 'bg-stone-100 text-stone-700' }}">📷 {{ $t->photo_status }}</span>
+                                <span class="badge {{ $jobSt[$t->video_status] ?? 'bg-stone-100 text-stone-700' }}">🎬 {{ $t->video_status }}</span>
+                            </div>
+                            @if($t->deadline)
+                                <p class="mt-1 text-[11px] {{ $t->deadline->isPast() ? 'font-bold text-red-600' : 'text-stone-500' }}">
+                                    Deadline: @tgl($t->deadline)
+                                </p>
+                            @endif
+                        </td>
+                        <td class="td text-right">
+                            <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                <a href="{{ route('editor.edit', $t) }}" class="btn btn-gold btn-sm">Update</a>
+                                @if($inv->booking)
+                                    <a href="{{ route('bookings.show', $inv->booking) }}" class="btn btn-ghost btn-sm">Detail</a>
+                                @endif
+                                @if($myKontenMember && !$myKontenMember->paid_at && !$inv->is_event_finished)
+                                    <form method="POST" action="{{ route('editor.release', $t) }}" onsubmit="return confirm('Lepas job ini agar bisa diambil anggota tim konten lain?')">
+                                        @csrf @method('DELETE')
+                                        <button type="submit" class="btn btn-ghost btn-sm text-red-600 hover:border-red-200 hover:bg-red-50">Lepas</button>
+                                    </form>
+                                @endif
+                            </div>
+                        </td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="5" class="td py-8 text-center text-stone-400">
+                            Belum ada job konten yang Anda ambil.
+                            @if(($availableJobsCount ?? 0) > 0)
+                                <div class="mt-3">
+                                    <a href="{{ route('editor.index', ['tab' => 'available']) }}" class="btn btn-gold btn-sm">Pilih &amp; Ambil Job →</a>
+                                </div>
+                            @endif
+                        </td>
+                    </tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+</div>
+@endif
+
+<div id="bookingListSection" class="transition-opacity duration-150">
 <div class="card overflow-hidden">
-    <div class="border-b border-stone-100 bg-stone-50/60 px-5 py-4"><h2 class="h2">Daftar Booking Masuk</h2></div>
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 bg-stone-50/60 px-5 py-4">
+        <div>
+            <div class="flex flex-wrap items-center gap-2">
+                <h2 class="h2">Daftar Booking Masuk</h2>
+                @if($dateFilter)
+                    <span class="badge bg-stone-900 text-amber-300">
+                        Tanggal {{ \Illuminate\Support\Carbon::parse($dateFilter)->translatedFormat('d M Y') }}
+                    </span>
+                @endif
+            </div>
+            <p class="mt-0.5 text-xs text-stone-500">
+                @if($dateFilter)
+                    Menampilkan booking untuk tanggal acara terpilih. Klik ulang tanggal di kalender atau tombol reset untuk melihat semua data terbaru.
+                @else
+                    Menampilkan semua booking masuk dari yang terbaru. Klik tanggal pada kalender di atas untuk memfilter berdasarkan tanggal acara.
+                @endif
+            </p>
+        </div>
+        @if($dateFilter || $partnerFilter)
+            <a href="{{ route('bookings.index', ['month' => $month]) }}" onclick="event.preventDefault(); window.filterBookingDate(this.href)" class="btn btn-ghost btn-sm text-red-600 hover:border-red-200 hover:bg-red-50">
+                ✕ Tampilkan Semua
+            </a>
+        @endif
+    </div>
     <div class="overflow-x-auto">
         <table class="w-full">
             <thead class="border-b border-stone-200 bg-stone-50/80">
@@ -53,21 +259,73 @@
             </thead>
             <tbody>
                 @forelse($bookings as $b)
-                    <tr class="border-b border-stone-100 transition last:border-0 hover:bg-amber-50/30">
+                    <tr class="border-b border-stone-100 transition last:border-0 hover:bg-amber-50/40 {{ $b->status === 'menunggu_verifikasi' ? 'bg-amber-50/35' : '' }}">
                         <td class="td font-mono text-xs font-bold text-stone-900">{{ $b->code }}</td>
                         <td class="td"><span class="font-semibold text-stone-900">{{ $b->client_name }}</span><br><span class="text-xs text-stone-400">{{ $b->client_phone }}</span></td>
-                        <td class="td">{{ $b->event_type ?: 'Penyewaan Penari' }}<br><span class="text-xs text-stone-400">@tgl($b->event_date)</span></td>
+                        <td class="td">{{ $b->event_type ?: 'Penyewaan Penari' }}<br><span class="text-xs text-stone-400">@tgl($b->event_date) {{ $b->event_time }}</span>@if($b->invoice?->partner)<br><span class="text-[11px] font-semibold text-purple-700">Partner: {{ $b->invoice->partner->name }} ({{ $b->invoice->partner->type }})</span>@elseif($b->team_vendor)<br><span class="text-[11px] text-stone-500">Tim/Vendor: {{ $b->team_vendor }}</span>@endif</td>
                         <td class="td text-right font-bold tabular-nums">@rp($b->total)</td>
                         <td class="td"><span class="badge border {{ $b->payment_color }}">{{ $b->payment_label }}</span>@if($b->payment_proof)<span class="ml-1 text-xs text-amber-700" title="Ada bukti transfer">📎</span>@endif</td>
                         <td class="td"><span class="badge {{ $b->verification_color }}">{{ $b->verification_label }}</span></td>
                         <td class="td text-right"><a class="btn btn-ghost btn-sm" href="{{ route('bookings.show',$b) }}">Detail</a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="td py-10 text-center text-stone-400">Belum ada booking.</td></tr>
+                    @if($dateManualInvoices->isEmpty())
+                        <tr><td colspan="7" class="td py-10 text-center text-stone-400">{{ $dateFilter ? 'Tidak ada booking atau jadwal pada tanggal ini.' : 'Belum ada booking.' }}</td></tr>
+                    @endif
                 @endforelse
+                @foreach($dateManualInvoices as $inv)
+                    @php
+                        $invBadge = match($inv->schedule_status) {
+                            'selesai_lunas' => 'border-red-400 bg-red-100 text-red-800',
+                            'lunas' => 'border-emerald-400 bg-emerald-100 text-emerald-800',
+                            'dp' => 'border-amber-300 bg-amber-100 text-amber-800',
+                            default => 'border-stone-300 bg-stone-100 text-stone-700',
+                        };
+                        $invLabel = $inv->schedule_status === 'selesai_lunas' ? 'Selesai & Lunas' : $inv->status_label;
+                    @endphp
+                    <tr class="border-b border-stone-100 transition last:border-0 hover:bg-amber-50/40">
+                        <td class="td font-mono text-xs font-bold text-amber-800">{{ $inv->number }}</td>
+                        <td class="td"><span class="font-semibold text-stone-900">{{ $inv->client_name }}</span><br><span class="text-xs text-stone-400">{{ $inv->client_phone }}</span></td>
+                        <td class="td">{{ $inv->event_type_label }}<br><span class="text-xs text-stone-400">@tgl($inv->event_date) {{ $inv->event_time }}</span>@if($inv->partner)<br><span class="text-[11px] font-semibold text-purple-700">Partner: {{ $inv->partner->name }} ({{ $inv->partner->type }})</span>@endif</td>
+                        <td class="td text-right font-bold tabular-nums">@rp($inv->total)</td>
+                        <td class="td"><span class="badge border {{ $invBadge }}">{{ $invLabel }}</span></td>
+                        <td class="td"><span class="badge bg-stone-100 text-stone-700">Invoice Manual</span></td>
+                        <td class="td text-right">@if(auth()->user()->isAdmin())<a class="btn btn-ghost btn-sm" href="{{ route('invoices.show', $inv) }}">Detail</a>@else<span class="text-xs text-stone-400">Info Jadwal</span>@endif</td>
+                    </tr>
+                @endforeach
             </tbody>
         </table>
     </div>
 </div>
 <div class="mt-4">{{ $bookings->links() }}</div>
+</div>
 @endsection
+@push('scripts')
+<script>
+window.filterBookingDate = async function (url) {
+    const listEl = document.getElementById('bookingListSection');
+    if (listEl) listEl.classList.add('opacity-60');
+
+    try {
+        const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        if (!res.ok) {
+            window.location.href = url;
+            return;
+        }
+        const html = await res.text();
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        ['calendarHeader', 'calendarGrid', 'bookingListSection'].forEach(id => {
+            const cur = document.getElementById(id);
+            const next = doc.getElementById(id);
+            if (cur && next) cur.replaceWith(next);
+        });
+        window.history.replaceState({}, '', url);
+    } catch (_) {
+        window.location.href = url;
+    } finally {
+        const curList = document.getElementById('bookingListSection');
+        if (curList) curList.classList.remove('opacity-60');
+    }
+};
+</script>
+@endpush

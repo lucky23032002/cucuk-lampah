@@ -67,7 +67,7 @@
             </div>
         @endif
 
-        @if($booking->invoice && $booking->status === 'diterima' && ($booking->invoice->paid > 0 || $booking->payment_choice !== 'booking'))
+        @if($booking->invoice && $booking->status === 'diterima' && ($booking->invoice->paid > 0 || $booking->payment_choice !== 'booking') && auth()->user()->isAdmin())
             <div class="mt-5 flex items-center justify-between border-t border-stone-100 pt-4 text-sm">
                 <span class="text-stone-500">Terhubung ke Invoice:</span>
                 <a class="btn btn-ghost btn-sm font-bold text-amber-700" href="{{ route('invoices.show',$booking->invoice) }}">{{ $booking->invoice->number }} →</a>
@@ -76,27 +76,48 @@
     </div>
 
     <div class="space-y-6">
-        <div class="card h-fit p-6">
-            <h2 class="h2 mb-2 border-b border-stone-100 pb-3">Verifikasi Booking &amp; Pembayaran</h2>
-            <p class="mb-4 text-xs text-stone-500">Untuk DP / Lunas, uang baru masuk ke Dashboard, Kas, Jadwal, Invoice, Pembayaran, dan Kuitansi (jika Lunas) setelah admin menyetujui booking ini.</p>
-            <form method="POST" action="{{ route('bookings.update',$booking) }}" class="space-y-4">
-                @csrf @method('PUT')
-                <div>
-                    <label class="label">Status Verifikasi</label>
-                    <select name="status" class="input">
-                        <option value="diterima" @selected($booking->status==='diterima')>Terima booking &amp; verifikasi</option>
-                        <option value="ditolak" @selected($booking->status==='ditolak')>Tolak booking</option>
-                    </select>
+        @if(auth()->user()->canAccess('booking'))
+            <div class="card h-fit p-6">
+                <h2 class="h2 mb-2 border-b border-stone-100 pb-3">Verifikasi Booking &amp; Pembayaran</h2>
+                <p class="mb-4 text-xs text-stone-500">Untuk DP / Lunas, uang baru masuk ke Dashboard, Kas, Jadwal, Invoice, dan Pembayaran setelah admin menyetujui booking ini.</p>
+                <form method="POST" action="{{ route('bookings.update',$booking) }}" class="space-y-4">
+                    @csrf @method('PUT')
+                    <div>
+                        <label class="label">Status Verifikasi</label>
+                        <select name="status" class="input">
+                            <option value="diterima" @selected($booking->status==='diterima')>Terima booking &amp; verifikasi</option>
+                            <option value="ditolak" @selected($booking->status==='ditolak')>Tolak booking</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="label">Catatan Admin</label>
+                        <textarea name="admin_note" rows="4" class="input" placeholder="Catatan internal verifikasi...">{{ $booking->admin_note }}</textarea>
+                    </div>
+                    <button class="btn btn-gold w-full">Simpan Verifikasi</button>
+                </form>
+            </div>
+        @else
+            <div class="card h-fit p-6">
+                <h2 class="h2 mb-2 border-b border-stone-100 pb-3">Status Verifikasi</h2>
+                <div class="space-y-3 text-sm">
+                    <div>
+                        <span class="label">Status Saat Ini</span>
+                        <div class="mt-1.5"><span class="badge {{ $booking->verification_color }}">{{ $booking->verification_label }}</span></div>
+                    </div>
+                    @if($booking->admin_note)
+                        <div>
+                            <span class="label">Catatan Admin</span>
+                            <p class="mt-1 whitespace-pre-line rounded-xl bg-stone-50 p-3 text-xs text-stone-600">{{ $booking->admin_note }}</p>
+                        </div>
+                    @endif
+                    <p class="rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-xs text-stone-500">
+                        Akses Anda bersifat <b>hanya melihat informasi</b>. Perubahan atau verifikasi booking hanya dapat dilakukan oleh Admin/Owner.
+                    </p>
                 </div>
-                <div>
-                    <label class="label">Catatan Admin</label>
-                    <textarea name="admin_note" rows="4" class="input" placeholder="Catatan internal verifikasi...">{{ $booking->admin_note }}</textarea>
-                </div>
-                <button class="btn btn-gold w-full">Simpan Verifikasi</button>
-            </form>
-        </div>
+            </div>
+        @endif
 
-        @if($booking->invoice && $booking->invoice->balance > 0 && $booking->status !== 'ditolak' && (auth()->user()->isAdmin() || auth()->user()->canAccess('payment')))
+        @if($booking->invoice && $booking->invoice->balance > 0 && $booking->status !== 'ditolak' && auth()->user()->isAdmin())
             <div class="card h-fit p-6">
                 <h2 class="h2 mb-1">Catat Pembayaran</h2>
                 <p class="mb-4 text-xs text-stone-500">Catat DP atau pelunasan manual agar booking langsung masuk ke Dashboard, Jadwal, Invoice, dan Pembayaran.</p>

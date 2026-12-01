@@ -2,20 +2,33 @@
 @section('title', 'Freelance & Tim')
 @section('actions')<a href="{{ route('freelance.create') }}" class="btn btn-gold btn-sm">+ Anggota</a>@endsection
 @section('content')
+<div class="card mb-4 inline-block p-4">
+    <p class="text-xs font-semibold uppercase text-stone-500">Honor tim belum dibayar</p>
+    <p class="text-xl font-extrabold text-red-600">@rp($unpaid ?? 0)</p>
+</div>
+
 <div class="mb-4 flex flex-wrap gap-2">
     <a href="{{ route('freelance.index') }}" class="btn btn-sm {{ request('role') ? 'btn-ghost' : '' }}">Semua</a>
-    @foreach(\App\Models\User::ROLES as $k => $l)<a href="{{ route('freelance.index', ['role' => $k]) }}" class="btn btn-sm {{ request('role') === $k ? '' : 'btn-ghost' }}">{{ $l }}</a>@endforeach
+    @foreach(\App\Models\User::TEAM_ROLES as $k => $l)
+        <a href="{{ route('freelance.index', ['role' => $k]) }}" class="btn btn-sm {{ request('role') === $k ? '' : 'btn-ghost' }}">{{ $l }}</a>
+    @endforeach
 </div>
+
 <div class="card overflow-x-auto"><table class="w-full">
-    <thead class="border-b border-stone-200 bg-stone-50"><tr><th class="th">Nama</th><th class="th">Role</th><th class="th">Kontak</th><th class="th text-right">Tugas</th><th class="th">Status</th><th class="th"></th></tr></thead>
+    <thead class="border-b border-stone-200 bg-stone-50"><tr><th class="th">Nama</th><th class="th">Role</th><th class="th">No. WhatsApp</th><th class="th text-right">Tugas</th><th class="th text-right">Total Honor</th><th class="th">Status</th><th class="th"></th></tr></thead>
     @foreach($users as $u)
         <tr class="border-b border-stone-100">
-            <td class="td font-semibold">{{ $u->name }}<br><span class="text-xs font-normal text-stone-400">{{ $u->email }}</span></td>
+            <td class="td font-semibold"><a href="{{ route('freelance.show', $u) }}" class="hover:text-amber-700">{{ $u->name }}</a><br><span class="text-xs font-normal text-stone-400">{{ $u->email }}</span></td>
             <td class="td"><span class="badge bg-stone-100 text-stone-700">{{ $u->role_label }}</span></td>
-            <td class="td">{{ $u->phone }}</td><td class="td text-right">{{ $u->assignments_count }}</td>
+            <td class="td">{{ $u->phone ?: '-' }}</td>
+            <td class="td text-right">{{ $u->assignments_count }}</td>
+            <td class="td text-right font-semibold tabular-nums">@rp($u->assignments_sum_fee ?? 0)</td>
             <td class="td"><span class="badge {{ $u->is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-stone-200 text-stone-500' }}">{{ $u->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
-            <td class="td whitespace-nowrap text-right"><a href="{{ route('freelance.edit', $u) }}" class="btn btn-ghost btn-sm">Edit</a>
-                @if($u->id !== auth()->id())<form method="POST" action="{{ route('freelance.destroy', $u) }}" class="inline" onsubmit="return confirm('Hapus anggota?')">@csrf @method('DELETE')<button class="btn btn-danger btn-sm">Hapus</button></form>@endif</td>
+            <td class="td whitespace-nowrap text-right">
+                <a href="{{ route('freelance.show', $u) }}" class="btn btn-ghost btn-sm">Kuitansi &amp; Honor</a>
+                <a href="{{ route('freelance.edit', $u) }}" class="btn btn-ghost btn-sm">Edit</a>
+                @if($u->id !== auth()->id())<form method="POST" action="{{ route('freelance.destroy', $u) }}" class="inline" onsubmit="return confirm('Hapus anggota?')">@csrf @method('DELETE')<button class="btn btn-danger btn-sm">Hapus</button></form>@endif
+            </td>
         </tr>
     @endforeach
 </table></div>

@@ -8,7 +8,7 @@
 </head>
 <body class="relative min-h-screen bg-kraton-50 font-sans text-stone-800 antialiased">
     {{-- Background Logo Watermark --}}
-    <img src="{{ asset('images/logo-ij-art.png') }}" alt="" aria-hidden="true" class="pointer-events-none fixed bottom-6 right-6 z-0 h-56 w-56 select-none rounded-full object-contain opacity-[0.06] sm:h-72 sm:w-72">
+    <img src="{{ asset('images/logo-ij-art.png') }}" alt="" aria-hidden="true" class="pointer-events-none fixed left-1/2 top-1/2 z-0 h-72 w-72 -translate-x-1/2 -translate-y-1/2 select-none rounded-full object-contain opacity-[0.06] sm:h-[26rem] sm:w-[26rem]">
 
     {{-- Top Navigation Bar --}}
     <nav class="sticky top-0 z-30 border-b border-amber-400/15 bg-kraton-950/95 text-white backdrop-blur-md">
@@ -152,38 +152,7 @@
                         <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-kraton-900 text-xs font-extrabold text-amber-300 shadow-sm">02</span>
                         <div>
                             <h2 class="text-base font-extrabold text-stone-900">Pertunjukan &amp; Paket</h2>
-                            <p class="text-xs text-stone-500">Pilih paket dari Price List atau sesuaikan nominal kesepakatan.</p>
-                        </div>
-                    </div>
-
-                    <div class="mb-5">
-                        <p class="label mb-2.5">Pilihan Cepat Paket</p>
-                        <div class="grid gap-2.5 sm:grid-cols-3">
-                            @if(isset($packages) && $packages->isNotEmpty())
-                                @foreach($packages as $idx => $pkg)
-                                    <button type="button" data-package-id="{{ $pkg->id }}" data-preset="{{ (int) $pkg->price }}" class="preset-btn relative flex flex-col items-start rounded-2xl border border-stone-200 bg-stone-50 p-3.5 text-left transition duration-150 hover:border-amber-400 hover:bg-amber-50/70">
-                                        @if($idx === 1 || str_contains(strtolower($pkg->name), '2 penari'))
-                                            <span class="absolute right-2.5 top-2.5 rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-amber-800">Populer</span>
-                                        @endif
-                                        <span class="text-xs font-extrabold text-stone-900">{{ $pkg->name }}</span>
-                                        <span class="mt-0.5 text-sm font-bold text-amber-700">@rp($pkg->price)</span>
-                                    </button>
-                                @endforeach
-                            @else
-                                @foreach([
-                                    [500000, '1 Penari', 'Rp 500.000', false],
-                                    [1000000, '2 Penari', 'Rp 1.000.000', true],
-                                    [1500000, '3 Penari', 'Rp 1.500.000', false],
-                                ] as [$presetPrice, $presetTitle, $presetSub, $popular])
-                                    <button type="button" data-package-id="" data-preset="{{ $presetPrice }}" class="preset-btn relative flex flex-col items-start rounded-2xl border border-stone-200 bg-stone-50 p-3.5 text-left transition duration-150 hover:border-amber-400 hover:bg-amber-50/70">
-                                        @if($popular)
-                                            <span class="absolute right-2.5 top-2.5 rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-amber-800">Populer</span>
-                                        @endif
-                                        <span class="text-xs font-extrabold text-stone-900">{{ $presetTitle }}</span>
-                                        <span class="mt-0.5 text-sm font-bold text-amber-700">{{ $presetSub }}</span>
-                                    </button>
-                                @endforeach
-                            @endif
+                            <p class="text-xs text-stone-500">Isi tokoh / lakon, nominal paket kesepakatan, dan status pembayaran.</p>
                         </div>
                     </div>
 
@@ -321,19 +290,6 @@
         }
     }
 
-    function syncPresetButtons() {
-        const current = String(Number(price.value || 0));
-        document.querySelectorAll('.preset-btn').forEach(btn => {
-            const active = btn.dataset.preset === current;
-            btn.classList.toggle('border-amber-500', active);
-            btn.classList.toggle('bg-amber-50', active);
-            btn.classList.toggle('ring-2', active);
-            btn.classList.toggle('ring-amber-400/30', active);
-            btn.classList.toggle('border-stone-200', !active);
-            btn.classList.toggle('bg-stone-50', !active);
-        });
-    }
-
     function updatePreview() {
         const total = Number(price.value || 0);
         if (choice.value === 'booking') {
@@ -369,16 +325,7 @@
         document.getElementById('totalPreview').textContent = rupiah(total);
         document.getElementById('dpPreview').textContent = rupiah(paidVal);
         document.getElementById('balancePreview').textContent = rupiah(balance);
-        syncPresetButtons();
     }
-
-    document.querySelectorAll('.preset-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            price.value = btn.dataset.preset;
-            packageIdInput.value = btn.dataset.packageId || '';
-            updatePreview();
-        });
-    });
 
     price.addEventListener('input', () => { packageIdInput.value = ''; updatePreview(); });
     dp.addEventListener('input', updatePreview);

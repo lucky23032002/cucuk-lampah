@@ -15,7 +15,7 @@
         ['Jadwal', 'schedules.index', 'schedule', 'calendar', 'schedules*'],
         ['Invoice', 'invoices.index', 'invoice', 'file', 'invoices*'],
         ['Pembayaran', 'payments.index', 'payment', 'wallet', 'payments*'],
-        ['Kuitansi', 'receipts.index', 'receipt', 'receipt', 'receipts*'],
+        ['Kuitansi Tim', 'receipts.index', 'receipt', 'receipt', 'receipts*'],
         ['Editor Konten', 'editor.index', 'editor', 'spark', 'editor*'],
         ['Price List', 'packages.index', 'package', 'tag', 'packages*'],
         ['Partner', 'partners.index', 'partner', 'handshake', 'partners*'],
@@ -52,11 +52,14 @@
 
         <nav class="flex-1 space-y-1 overflow-y-auto px-3 py-4">
             @foreach($nav as [$label, $route, $mod, $iconKey, $pattern])
-                @if(!$mod || $u->canAccess($mod) || ($mod === 'invoice' && $u->canAccess('invoice_read')) || ($mod === 'payment' && $u->canAccess('payment_read')) || ($mod === 'receipt' && $u->canAccess('receipt_read')))
+                @if(!$mod || $u->canAccess($mod) || ($mod === 'booking' && $u->canAccess('booking_read')) || ($mod === 'invoice' && $u->canAccess('invoice_read')) || ($mod === 'receipt' && $u->canAccess('receipt_read')))
                     @php $active = request()->routeIs($pattern); @endphp
                     <a href="{{ route($route) }}" class="group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all {{ $active ? 'bg-gradient-to-r from-amber-600 to-amber-500 text-white shadow-md shadow-amber-950/40' : 'text-stone-300 hover:bg-white/[0.07] hover:text-white' }}">
                         <svg class="h-4 w-4 shrink-0 {{ $active ? 'text-white' : 'text-stone-400 group-hover:text-amber-300' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">{!! $icons[$iconKey] !!}</svg>
                         <span class="truncate">{{ $label }}</span>
+                        @if($route === 'bookings.index')
+                            <span id="sidebarPendingBadge" data-active="{{ $active ? '1' : '0' }}" class="ml-auto inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-extrabold {{ ($pendingBookingCount ?? 0) > 0 ? ($active ? 'bg-white text-amber-700' : 'bg-red-500 text-white') : 'hidden' }}">{{ $pendingBookingCount ?? 0 }}</span>
+                        @endif
                     </a>
                 @endif
             @endforeach
@@ -92,7 +95,7 @@
     </aside>
 
     <div class="relative flex min-w-0 flex-1 flex-col overflow-x-hidden">
-        <img src="{{ asset('images/logo-ij-art.png') }}" alt="" aria-hidden="true" class="pointer-events-none fixed bottom-6 right-6 z-0 h-56 w-56 select-none rounded-full object-contain opacity-[0.06] sm:h-72 sm:w-72">
+        <img src="{{ asset('images/logo-ij-art.png') }}" alt="" aria-hidden="true" class="pointer-events-none fixed left-1/2 top-1/2 z-0 h-72 w-72 -translate-x-1/2 -translate-y-1/2 select-none rounded-full object-contain opacity-[0.06] sm:h-[26rem] sm:w-[26rem] lg:left-[calc(50%+8rem)]">
         <header class="sticky top-0 z-20 flex items-center gap-3 border-b border-stone-200/80 bg-kraton-50/85 px-4 py-3.5 backdrop-blur-md lg:px-8">
             <button @click="open=true" class="rounded-xl border border-stone-200 bg-white p-2 text-stone-700 shadow-sm lg:hidden" aria-label="Menu">
                 <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
@@ -100,7 +103,48 @@
             <div class="min-w-0">
                 <h1 class="truncate text-lg font-extrabold tracking-tight text-stone-900 sm:text-xl">@yield('title', 'Dashboard')</h1>
             </div>
-            <div class="ml-auto flex items-center gap-2">@yield('actions')</div>
+            <div class="ml-auto flex items-center gap-2.5">
+                @if($u->canAccess('booking'))
+                    <div class="relative" x-data="{ notifOpen: false }" @click.outside="notifOpen = false">
+                        <button type="button" @click="notifOpen = !notifOpen" class="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-700 shadow-sm transition hover:border-amber-300 hover:text-amber-700" aria-label="Notifikasi Booking Masuk">
+                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/></svg>
+                            <span id="headerPendingBadge" class="absolute -right-1.5 -top-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white shadow {{ ($pendingBookingCount ?? 0) > 0 ? '' : 'hidden' }}">{{ $pendingBookingCount ?? 0 }}</span>
+                        </button>
+
+                        <div x-show="notifOpen" x-cloak x-transition class="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl sm:w-96">
+                            <div class="flex items-center justify-between border-b border-stone-100 bg-kraton-50 px-4 py-3">
+                                <div>
+                                    <p class="text-xs font-extrabold uppercase tracking-wider text-stone-800">Notifikasi Booking</p>
+                                    <p class="text-[11px] text-stone-500">Menunggu verifikasi admin</p>
+                                </div>
+                                <span id="dropdownPendingBadge" class="rounded-full px-2.5 py-0.5 text-[11px] font-bold {{ ($pendingBookingCount ?? 0) > 0 ? 'bg-red-100 text-red-700' : 'bg-stone-100 text-stone-500' }}">
+                                    {{ $pendingBookingCount ?? 0 }} perlu verifikasi
+                                </span>
+                            </div>
+
+                            <div id="headerNotifList" class="max-h-80 divide-y divide-stone-100 overflow-y-auto">
+                                @forelse($pendingBookings ?? [] as $pb)
+                                    <a href="{{ route('bookings.show', $pb) }}" class="flex items-start justify-between gap-3 px-4 py-3 transition hover:bg-amber-50/50">
+                                        <div class="min-w-0">
+                                            <p class="truncate text-xs font-bold text-stone-900">{{ $pb->client_name }} <span class="font-mono text-[10px] font-semibold text-amber-700">· {{ $pb->code }}</span></p>
+                                            <p class="mt-0.5 text-[11px] text-stone-500">@tgl($pb->event_date) {{ $pb->event_time ? '· '.$pb->event_time : '' }} · {{ $pb->payment_label }}</p>
+                                            <p class="mt-0.5 text-[10px] text-stone-400">{{ $pb->created_at?->diffForHumans() }}</p>
+                                        </div>
+                                        <span class="shrink-0 rounded-lg bg-amber-100 px-2 py-1 text-[10px] font-bold text-amber-800">Verifikasi →</span>
+                                    </a>
+                                @empty
+                                    <div class="px-4 py-6 text-center text-xs text-stone-400">Semua booking masuk sudah diverifikasi ✓</div>
+                                @endforelse
+                            </div>
+
+                            <div class="border-t border-stone-100 bg-stone-50 px-4 py-2.5 text-center">
+                                <a href="{{ route('bookings.index') }}" class="text-xs font-bold text-amber-700 hover:text-amber-800">Lihat Semua Booking Masuk →</a>
+                            </div>
+                        </div>
+                    </div>
+                @endif
+                @yield('actions')
+            </div>
         </header>
 
         <main class="relative z-10 flex-1 p-4 lg:p-8">
@@ -120,6 +164,127 @@
         </main>
     </div>
 </div>
+@if($u->canAccess('booking'))
+    <div id="bookingLiveToast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-2xl border border-amber-300 bg-kraton-950 p-4 text-white shadow-2xl">
+        <div class="flex items-start gap-3">
+            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-500 text-sm text-stone-950">🔔</span>
+            <div class="min-w-0 flex-1">
+                <p class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Booking Baru Masuk!</p>
+                <p id="toastBookingInfo" class="mt-1 text-xs text-stone-200"></p>
+                <div class="mt-2.5 flex items-center gap-2">
+                    <a id="toastBookingLink" href="{{ route('bookings.index') }}" class="rounded-lg bg-amber-500 px-3 py-1 text-[11px] font-bold text-stone-950 hover:bg-amber-400">Verifikasi Sekarang →</a>
+                    <button type="button" id="toastBookingClose" class="text-[11px] font-semibold text-stone-400 hover:text-white">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (() => {
+        const endpoint = @json(route('bookings.pending-notifications'));
+        let lastTopId = {{ ($pendingBookings ?? collect())->first()?->id ?? 0 }};
+
+        const toast = document.getElementById('bookingLiveToast');
+        const toastInfo = document.getElementById('toastBookingInfo');
+        const toastLink = document.getElementById('toastBookingLink');
+        const toastClose = document.getElementById('toastBookingClose');
+        if (toastClose && toast) {
+            toastClose.addEventListener('click', () => toast.classList.add('hidden'));
+        }
+
+        function renderNotifications(data) {
+            const count = Number(data.count || 0);
+            const items = Array.isArray(data.items) ? data.items : [];
+
+            const headerBadge = document.getElementById('headerPendingBadge');
+            if (headerBadge) {
+                headerBadge.textContent = count;
+                headerBadge.classList.toggle('hidden', count <= 0);
+            }
+
+            const dropdownBadge = document.getElementById('dropdownPendingBadge');
+            if (dropdownBadge) {
+                dropdownBadge.textContent = count + ' perlu verifikasi';
+                dropdownBadge.className = 'rounded-full px-2.5 py-0.5 text-[11px] font-bold ' + (count > 0 ? 'bg-red-100 text-red-700' : 'bg-stone-100 text-stone-500');
+            }
+
+            const sidebarBadge = document.getElementById('sidebarPendingBadge');
+            if (sidebarBadge) {
+                const active = sidebarBadge.dataset.active === '1';
+                sidebarBadge.textContent = count;
+                sidebarBadge.className = 'ml-auto inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ' + (count > 0 ? (active ? 'bg-white text-amber-700' : 'bg-red-500 text-white') : 'hidden');
+            }
+
+            const list = document.getElementById('headerNotifList');
+            if (list) {
+                list.innerHTML = '';
+                if (items.length === 0) {
+                    const empty = document.createElement('div');
+                    empty.className = 'px-4 py-6 text-center text-xs text-stone-400';
+                    empty.textContent = 'Semua booking masuk sudah diverifikasi ✓';
+                    list.appendChild(empty);
+                } else {
+                    items.forEach(item => {
+                        const a = document.createElement('a');
+                        a.href = item.url;
+                        a.className = 'flex items-start justify-between gap-3 px-4 py-3 transition hover:bg-amber-50/50';
+
+                        const left = document.createElement('div');
+                        left.className = 'min-w-0';
+
+                        const p1 = document.createElement('p');
+                        p1.className = 'truncate text-xs font-bold text-stone-900';
+                        p1.textContent = item.client_name + ' ';
+                        const codeSpan = document.createElement('span');
+                        codeSpan.className = 'font-mono text-[10px] font-semibold text-amber-700';
+                        codeSpan.textContent = '· ' + item.code;
+                        p1.appendChild(codeSpan);
+
+                        const p2 = document.createElement('p');
+                        p2.className = 'mt-0.5 text-[11px] text-stone-500';
+                        p2.textContent = item.event_date + (item.event_time ? ' · ' + item.event_time : '') + ' · ' + item.payment_label;
+
+                        const p3 = document.createElement('p');
+                        p3.className = 'mt-0.5 text-[10px] text-stone-400';
+                        p3.textContent = item.created_human || '';
+
+                        left.append(p1, p2, p3);
+
+                        const badge = document.createElement('span');
+                        badge.className = 'shrink-0 rounded-lg bg-amber-100 px-2 py-1 text-[10px] font-bold text-amber-800';
+                        badge.textContent = 'Verifikasi →';
+
+                        a.append(left, badge);
+                        list.appendChild(a);
+                    });
+                }
+            }
+
+            if (items.length > 0 && Number(items[0].id) > lastTopId) {
+                lastTopId = Number(items[0].id);
+                if (toast && toastInfo && toastLink) {
+                    toastInfo.textContent = items[0].client_name + ' (' + items[0].code + ') · ' + items[0].event_date + ' — Menunggu verifikasi';
+                    toastLink.href = items[0].url;
+                    toast.classList.remove('hidden');
+                }
+            } else if (items.length === 0) {
+                lastTopId = 0;
+            }
+        }
+
+        setInterval(async () => {
+            if (document.visibilityState !== 'visible') return;
+            try {
+                const res = await fetch(endpoint, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+                if (!res.ok) return;
+                const data = await res.json();
+                renderNotifications(data);
+            } catch (_) {
+            }
+        }, 15000);
+    })();
+    </script>
+@endif
 @stack('scripts')
 </body>
 </html>

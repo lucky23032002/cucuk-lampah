@@ -3,7 +3,7 @@ namespace App\Models;
 
 class Partner extends BaseModel
 {
-    const TYPES = ['WO' => 'Wedding Organizer', 'Catering' => 'Catering', 'Venue' => 'Venue / Gedung', 'MUA' => 'MUA', 'Dekorasi' => 'Dekorasi', 'Lainnya' => 'Lainnya'];
+    const TYPES = ['WO' => 'Wedding Organizer', 'Catering' => 'Catering', 'Venue' => 'Venue / Gedung', 'MUA' => 'MUA', 'MC' => 'MC', 'Dekorasi' => 'Dekorasi', 'Lainnya' => 'Lainnya'];
 
     public function invoices() { return $this->hasMany(Invoice::class); }
 

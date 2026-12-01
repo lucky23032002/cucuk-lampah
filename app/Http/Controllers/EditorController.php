@@ -1,22 +1,83 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\EditorTask;
+use App\Models\{EditorTask, Invoice, InvoiceTeam};
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\{DB, Storage};
 
 class EditorController extends Controller
 {
     public function index(Request $r)
     {
         $u = auth()->user();
-        $tasks = EditorTask::with(['invoice.team.user', 'invoice.package'])
-            ->when(!$u->isAdmin() && $u->role !== 'accounting', fn ($q) => $q->whereHas('invoice.team', fn ($t) => $t->where('user_id', $u->id)))
+        $isManager = $u->isAdmin() || $u->role === 'accounting';
+        $tab = (string) $r->input('tab', 'mine');
+
+        $tasks = EditorTask::with(['invoice.team.user', 'invoice.package', 'invoice.booking'])
+            ->when(!$isManager, fn ($q) => $q->whereHas('invoice.team', fn ($t) => $t->where('user_id', $u->id)))
             ->when($r->status === 'open', fn ($q) => $q->where(fn ($w) => $w->where('photo_status', '!=', 'selesai')->orWhere('video_status', '!=', 'selesai')))
             ->when($r->status === 'done', fn ($q) => $q->where('photo_status', 'selesai')->where('video_status', 'selesai'))
             ->when($r->q, fn ($q, $s) => $q->whereHas('invoice', fn ($i) => $i->where('client_name', 'like', "%$s%")->orWhere('number', 'like', "%$s%")))
-            ->latest('id')->get();
-        return view('editor.index', compact('tasks'));
+            ->latest('id')
+            ->get();
+
+        $availableTasks = EditorTask::availableForClaim($r->q);
+
+        return view('editor.index', compact('tasks', 'availableTasks', 'tab', 'isManager'));
+    }
+
+    public function claim(EditorTask $task)
+    {
+        $u = auth()->user();
+        abort_unless($u->isEditor(), 403);
+        $task->load('invoice');
+        $invoice = $task->invoice;
+
+        $isScheduled = $invoice && Invoice::scheduled()->whereKey($invoice->id)->exists();
+        if (!$isScheduled || $invoice->is_event_finished) {
+            return back()->withErrors('Job sudah melewati hari/jam acara atau belum terjadwal, sehingga tidak dapat diambil.');
+        }
+
+        $claimed = DB::transaction(function () use ($invoice, $u) {
+            if ($invoice->team()->where('role', 'konten')->exists()) {
+                return 'taken';
+            }
+            if ($invoice->team()->where('user_id', $u->id)->where('role', 'konten')->exists()) {
+                return 'exists';
+            }
+            InvoiceTeam::create([
+                'invoice_id' => $invoice->id,
+                'user_id' => $u->id,
+                'role' => 'konten',
+                'fee' => 0,
+            ]);
+            return 'ok';
+        });
+
+        if ($claimed === 'taken') {
+            return back()->withErrors('Job ini sudah diambil oleh tim konten lain.');
+        }
+
+        return redirect()->route('editor.index')->with('ok', "Job {$invoice->client_name} ({$invoice->number}) berhasil diambil. Silakan kerjakan sebelum/sesuai jadwal.");
+    }
+
+    public function release(EditorTask $task)
+    {
+        $u = auth()->user();
+        abort_unless($u->isEditor(), 403);
+        $task->load('invoice');
+        $member = $task->invoice?->team()->where('user_id', $u->id)->where('role', 'konten')->first();
+        abort_unless($member, 403);
+
+        if ($member->paid_at) {
+            return back()->withErrors('Honor untuk job ini sudah dibayar sehingga tidak dapat dilepas.');
+        }
+        if ($task->invoice->is_event_finished) {
+            return back()->withErrors('Acara sudah selesai, job tidak dapat dilepas.');
+        }
+
+        $member->delete();
+        return redirect()->route('editor.index', ['tab' => 'available'])->with('ok', 'Job dilepas kembali ke daftar tersedia.');
     }
 
     public function edit(EditorTask $task) { $this->authorizeTask($task); return view('editor.edit', ['task' => $task->load('invoice')]); }

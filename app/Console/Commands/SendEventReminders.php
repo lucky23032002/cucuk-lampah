@@ -13,6 +13,11 @@ class SendEventReminders extends Command
 
     public function handle(WhatsAppService $wa): int
     {
+        if (!WhatsAppService::isAutoReminderEnabled()) {
+            $this->info('Pengingat WhatsApp otomatis H-1 sedang dihentikan sementara.');
+            return self::SUCCESS;
+        }
+
         $counts = $wa->dispatchTomorrowReminders($this->option('date'));
 
         $this->info(sprintf(

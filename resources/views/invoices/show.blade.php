@@ -6,9 +6,11 @@
 @endsection
 @section('content')
 <div class="mb-5 flex flex-wrap gap-2">
-    <a href="{{ route('invoices.print', $invoice) }}" target="_blank" class="btn btn-sm">🖨️ Cetak Invoice</a>
-    <a href="{{ route('invoices.mou', $invoice) }}" target="_blank" class="btn btn-sm">📝 Cetak MOU</a>
-    @if($invoice->client_phone)<a href="{{ $invoice->wa_url }}" target="_blank" class="btn btn-sm bg-emerald-600 hover:bg-emerald-700">💬 Reminder WhatsApp</a>@endif
+    <a href="{{ route('invoices.print', $invoice) }}" target="_blank" class="btn btn-sm">🖨️ Cetak MOU &amp; Invoice</a>
+    @if($invoice->client_phone)
+        <a href="{{ $invoice->wa_document_url }}" target="_blank" class="btn btn-gold btn-sm">📤 Kirim MOU &amp; Invoice ke Client</a>
+        <a href="{{ $invoice->wa_url }}" target="_blank" class="btn btn-sm bg-emerald-600 hover:bg-emerald-700">💬 Reminder WhatsApp</a>
+    @endif
     @if(auth()->user()->isAdmin())<form method="POST" action="{{ route('invoices.destroy', $invoice) }}" onsubmit="return confirm('Hapus invoice, seluruh pembayaran, dan jurnalnya?')" class="ml-auto">@csrf @method('DELETE')<button class="btn btn-danger btn-sm">Hapus</button></form>@endif
 </div>
 
@@ -63,19 +65,32 @@
                 <div class="mb-3 border-b border-stone-100 pb-3 last:border-0">
                     <p class="font-semibold">{{ $m->user->name }} <span class="badge bg-stone-100 text-stone-600">{{ $m->role_label }}</span></p>
                     <p class="text-xs text-stone-500">Honor: @rp($m->fee) @if($m->paid_at)· <span class="font-semibold text-emerald-700">dibayar @tgl($m->paid_at)</span>@endif</p>
-                    @if(auth()->user()->isAdmin())<form method="POST" action="{{ route('invoices.team.pay', [$invoice, $m]) }}" class="mt-1 flex gap-1">@csrf
+                    @if(auth()->user()->isAdmin())<div class="mt-1.5 flex flex-wrap items-center gap-1"><form method="POST" action="{{ route('invoices.team.pay', [$invoice, $m]) }}" class="flex gap-1">@csrf
                         @unless($m->paid_at)<select name="method" class="rounded border border-stone-300 px-1 text-xs"><option value="tunai">Kas</option><option value="transfer">Bank</option></select>@endunless
-                        <button class="btn btn-ghost btn-sm" @disabled(!$m->paid_at && $m->fee <= 0)>{{ $m->paid_at ? 'Batalkan' : 'Bayar honor' }}</button></form>@endif
+                        <button class="btn btn-ghost btn-sm" @disabled(!$m->paid_at && $m->fee <= 0)>{{ $m->paid_at ? 'Batalkan' : 'Bayar honor' }}</button></form>
+                        @if($m->paid_at)<a href="{{ route('receipts.team.show', $m) }}" target="_blank" class="btn btn-ghost btn-sm">🖨️ Kuitansi</a>@if($m->wa_receipt_url)<a href="{{ $m->wa_receipt_url }}" target="_blank" class="btn btn-sm bg-emerald-600 hover:bg-emerald-700">📤 Kirim WA</a>@endif @endif
+                    </div>@endif
                 </div>
             @empty <p class="text-sm text-stone-400">Belum ada tim. <a href="{{ route('invoices.edit', $invoice) }}" class="font-semibold text-amber-700">Tugaskan</a></p> @endforelse
         </div>
 
         @if($invoice->partner)
+        @php
+            $partnerItem = $invoice->items->first(fn ($it) => str_starts_with((string) $it->description, 'Jasa Partner:'));
+            $partnerClientPrice = $partnerItem ? (int) $partnerItem->subtotal : 0;
+            $partnerMargin = $partnerClientPrice > 0 ? ($partnerClientPrice - (int) $invoice->partner_fee) : null;
+        @endphp
         <div class="card p-5"><h2 class="h2 mb-2">Partner</h2>
-            <p class="font-semibold">{{ $invoice->partner->name }}</p><p class="text-sm text-stone-500">Fee: <b>@rp($invoice->partner_fee)</b></p>
-            @if(auth()->user()->isAdmin())<form method="POST" action="{{ route('invoices.partnerfee.pay', $invoice) }}" class="mt-2 flex gap-1">@csrf
+            <p class="font-semibold">{{ $invoice->partner->name }} <span class="badge bg-purple-100 text-purple-800">{{ $invoice->partner->type }}</span></p>
+            <p class="text-sm text-stone-500">Biaya asli Partner: <b>@rp($invoice->partner_fee)</b> @if($invoice->partner_fee_paid_at)· <span class="font-semibold text-emerald-700">dibayar @tgl($invoice->partner_fee_paid_at)</span>@endif</p>
+            @if($partnerClientPrice > 0)
+                <p class="text-xs text-stone-500">Harga ke Client: <b>@rp($partnerClientPrice)</b> · Margin Owner: <b class="{{ $partnerMargin >= 0 ? 'text-emerald-700' : 'text-red-600' }}">@rp($partnerMargin)</b></p>
+            @endif
+            @if(auth()->user()->isAdmin())<div class="mt-2 flex flex-wrap items-center gap-1"><form method="POST" action="{{ route('invoices.partnerfee.pay', $invoice) }}" class="flex gap-1">@csrf
                 @unless($invoice->partner_fee_paid_at)<select name="method" class="rounded border border-stone-300 px-1 text-xs"><option value="tunai">Kas</option><option value="transfer">Bank</option></select>@endunless
-                <button class="btn btn-ghost btn-sm" @disabled($invoice->partner_fee <= 0)>{{ $invoice->partner_fee_paid_at ? 'Batalkan pembayaran fee' : 'Bayar fee' }}</button></form>@endif
+                <button class="btn btn-ghost btn-sm" @disabled($invoice->partner_fee <= 0)>{{ $invoice->partner_fee_paid_at ? 'Batalkan pembayaran fee' : 'Bayar fee' }}</button></form>
+                @if($invoice->partner_fee_paid_at)<a href="{{ route('receipts.partner.show', $invoice) }}" target="_blank" class="btn btn-ghost btn-sm">🖨️ Kuitansi</a>@if($invoice->wa_partner_receipt_url)<a href="{{ $invoice->wa_partner_receipt_url }}" target="_blank" class="btn btn-sm bg-emerald-600 hover:bg-emerald-700">📤 Kirim WA</a>@endif @endif
+            </div>@endif
         </div>
         @endif
 

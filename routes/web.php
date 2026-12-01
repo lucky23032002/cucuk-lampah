@@ -17,6 +17,9 @@ Route::get('/storage/{path}', function (string $path) {
 Route::get('/price-list', [PublicController::class, 'priceList'])->name('public.pricelist');
 Route::get('/booking', [BookingController::class, 'create'])->name('booking.create');
 Route::post('/booking', [BookingController::class, 'store'])->name('booking.store');
+Route::get('/dokumen/{invoice}', [InvoiceController::class, 'publicDocument'])->middleware('signed')->name('invoices.public.document');
+Route::get('/kuitansi-tim/{member}', [ReceiptController::class, 'publicTeam'])->middleware('signed')->name('receipts.public.team');
+Route::get('/kuitansi-partner/{invoice}', [ReceiptController::class, 'publicPartner'])->middleware('signed')->name('receipts.public.partner');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -28,8 +31,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/jadwal', [ScheduleController::class, 'index'])->name('schedules.index');
     Route::post('/jadwal/reminders/send', [ScheduleController::class, 'sendReminders'])->name('schedules.reminders.send');
+    Route::post('/jadwal/reminders/toggle', [ScheduleController::class, 'toggleReminders'])->name('schedules.reminders.toggle');
+    Route::post('/jadwal/reminders/time', [ScheduleController::class, 'updateReminderTime'])->name('schedules.reminders.time');
     Route::middleware(Role::class . ':booking')->group(function () {
         Route::get('/bookings', [BookingController::class, 'index'])->name('bookings.index');
+        Route::get('/bookings/pending-notifications', [BookingController::class, 'pendingNotifications'])->name('bookings.pending-notifications');
         Route::get('/bookings/{booking}', [BookingController::class, 'show'])->name('bookings.show');
         Route::put('/bookings/{booking}', [BookingController::class, 'update'])->name('bookings.update');
     });
@@ -51,11 +57,13 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::middleware(Role::class . ':freelance')->group(function () {
-        Route::resource('freelance', FreelanceController::class)->except('show')->parameters(['freelance' => 'user']);
+        Route::resource('freelance', FreelanceController::class)->parameters(['freelance' => 'user']);
     });
 
     Route::middleware(Role::class . ':editor')->group(function () {
         Route::get('editor', [EditorController::class, 'index'])->name('editor.index');
+        Route::post('editor/{task}/claim', [EditorController::class, 'claim'])->name('editor.claim');
+        Route::delete('editor/{task}/claim', [EditorController::class, 'release'])->name('editor.release');
         Route::get('editor/{task}/edit', [EditorController::class, 'edit'])->name('editor.edit');
         Route::put('editor/{task}', [EditorController::class, 'update'])->name('editor.update');
     });
@@ -76,6 +84,10 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware(Role::class . ':receipt')->group(function () {
         Route::get('receipts', [ReceiptController::class, 'index'])->name('receipts.index');
+        Route::get('receipts/team/{member}', [ReceiptController::class, 'showTeam'])->name('receipts.team.show');
+        Route::delete('receipts/team/{member}', [ReceiptController::class, 'destroyTeam'])->name('receipts.team.destroy');
+        Route::get('receipts/partner/{invoice}', [ReceiptController::class, 'showPartner'])->name('receipts.partner.show');
+        Route::delete('receipts/partner/{invoice}', [ReceiptController::class, 'destroyPartner'])->name('receipts.partner.destroy');
         Route::get('receipts/{payment}', [ReceiptController::class, 'show'])->name('receipts.show');
     });
 

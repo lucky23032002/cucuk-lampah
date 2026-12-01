@@ -1,7 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\User;
+use App\Models\{InvoiceTeam, User};
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -9,16 +9,34 @@ class FreelanceController extends Controller
 {
     public function index(Request $r)
     {
-        $users = User::withCount('assignments')->whereNotIn('role', ['owner','admin'])
+        $users = User::withCount('assignments')->withSum('assignments', 'fee')->whereNotIn('role', ['owner','admin'])
             ->when($r->role, fn ($q, $x) => $q->where(fn ($w) => $w->where('role', $x)->orWhereJsonContains('roles', $x)))
             ->orderBy('role')->orderBy('name')->get();
-        return view('freelance.index', compact('users'));
+        $unpaid = InvoiceTeam::whereNull('paid_at')->sum('fee');
+        return view('freelance.index', compact('users', 'unpaid'));
     }
-    public function create() { return view('freelance.form', ['user' => new User(['is_active' => true, 'role' => 'fotografer'])]); }
+
+    public function show(Request $r, User $user)
+    {
+        abort_unless(!$user->isAdmin(), 404);
+        $from = $r->input('from');
+        $to = $r->input('to');
+        $assignments = $user->assignments()
+            ->with('invoice')
+            ->whereHas('invoice')
+            ->when($from, fn ($q) => $q->whereHas('invoice', fn ($i) => $i->whereDate('event_date', '>=', $from)))
+            ->when($to, fn ($q) => $q->whereHas('invoice', fn ($i) => $i->whereDate('event_date', '<=', $to)))
+            ->get()
+            ->sortByDesc(fn ($m) => ($m->invoice?->event_date?->format('Y-m-d') ?? '0000-00-00') . '-' . $m->id)
+            ->values();
+
+        return view('freelance.report', compact('user', 'assignments', 'from', 'to'));
+    }
+    public function create() { return view('freelance.form', ['user' => new User(['is_active' => true, 'role' => 'penari'])]); }
 
     public function store(Request $r)
     {
-        $d = $r->validate($this->rules() + ['roles' => 'required|array|min:1', 'roles.*' => 'in:penari,konten,fotografer,videografer,editor_foto,editor_video,asisten', 'password' => 'required|string|min:6']);
+        $d = $r->validate($this->rules() + ['roles' => 'required|array|min:1', 'roles.*' => 'in:penari,konten', 'password' => 'required|string|min:6']);
         $d['role'] = $d['roles'][0];
         $d['is_active'] = $r->boolean('is_active');
         User::create($d);
@@ -30,7 +48,7 @@ class FreelanceController extends Controller
     public function update(Request $r, User $user)
     {
         abort_unless(!$user->isAdmin(), 404);
-        $d = $r->validate($this->rules($user) + ['roles' => 'required|array|min:1', 'roles.*' => 'in:penari,konten,fotografer,videografer,editor_foto,editor_video,asisten', 'password' => 'nullable|string|min:6']);
+        $d = $r->validate($this->rules($user) + ['roles' => 'required|array|min:1', 'roles.*' => 'in:penari,konten', 'password' => 'nullable|string|min:6']);
         $d['role'] = $d['roles'][0];
         $d['is_active'] = $r->boolean('is_active');
         if (empty($d['password'])) unset($d['password']);

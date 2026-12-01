@@ -11,18 +11,23 @@ class User extends Authenticatable
     protected $hidden = ['password','remember_token'];
     protected function casts(): array { return ['password'=>'hashed','roles'=>'array','is_active'=>'boolean','email_verified_at'=>'datetime']; }
 
+    const TEAM_ROLES = [
+        'penari' => 'Tim Penari',
+        'konten' => 'Tim Konten',
+    ];
     const ROLES = [
-        'owner'=>'Owner','admin'=>'Admin','penari'=>'Tim Penari','konten'=>'Tim Konten',
-        'accounting'=>'Accounting','fotografer'=>'Fotografer','videografer'=>'Videografer',
-        'editor_foto'=>'Editor Foto','editor_video'=>'Editor Video','asisten'=>'Asisten'
+        'owner' => 'Owner',
+        'admin' => 'Admin',
+        'penari' => 'Tim Penari',
+        'konten' => 'Tim Konten',
     ];
     const ACCESS = [
         'owner'=>['*'],'admin'=>['*'],
-        'penari'=>['schedule','payment_read','receipt_read'],
-        'konten'=>['schedule','payment_read','receipt_read','editor'],
-        'accounting'=>[],
-        'editor_foto'=>['editor'],'editor_video'=>['editor'],
-        'fotografer'=>['schedule'],'videografer'=>['schedule'],'asisten'=>['schedule'],
+        'penari'=>['schedule','receipt_read'],
+        'konten'=>['schedule','booking_read','receipt_read','editor'],
+        'accounting'=>['schedule'],
+        'editor_foto'=>['schedule','booking_read','receipt_read','editor'],'editor_video'=>['schedule','booking_read','receipt_read','editor'],
+        'fotografer'=>['schedule','receipt_read'],'videografer'=>['schedule','receipt_read'],'asisten'=>['schedule','receipt_read'],
     ];
     public function getRolesAttribute($value): array {
         $roles=$value ? json_decode($value,true) : [];

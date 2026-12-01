@@ -20,6 +20,14 @@ class Booking extends BaseModel
         }
         return $this->payment_choice ?: 'booking';
     }
+    public function getIsEventFinishedAttribute(): bool
+    {
+        return Invoice::hasEventPassed($this->event_date, $this->event_time);
+    }
+    public function getCalendarStatusAttribute(): string
+    {
+        return ($this->payment_status === 'lunas' && $this->is_event_finished) ? 'selesai_lunas' : $this->payment_status;
+    }
     public function getPaymentLabelAttribute(): string
     {
         return ['booking' => 'Booking', 'dp' => 'DP / Belum Lunas', 'lunas' => 'Lunas'][$this->payment_status] ?? 'Belum Bayar';
@@ -39,5 +47,15 @@ class Booking extends BaseModel
     public static function nextCode(): string
     {
         return 'CLB-' . now()->format('ymd') . '-' . str_pad((static::whereDate('created_at', today())->count() + 1), 3, '0', STR_PAD_LEFT);
+    }
+
+    public static function pendingSummary(int $limit = 5): array
+    {
+        $query = static::where('status', 'menunggu_verifikasi');
+
+        return [
+            'count' => (clone $query)->count(),
+            'items' => (clone $query)->latest('id')->take($limit)->get(),
+        ];
     }
 }

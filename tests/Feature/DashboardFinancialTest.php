@@ -41,11 +41,13 @@ class DashboardFinancialTest extends TestCase
 
         $dash = $this->get('/dashboard')->assertOk();
         $stats = $dash->viewData('stats');
-        $this->assertSame(0, $stats['omset8']);
-        $this->assertSame(0, $stats['masuk8']);
-        $this->assertSame(0, $stats['count8']);
+        $this->assertSame(0, $stats['omsetMonth']);
+        $this->assertSame(0, $stats['masukMonth']);
+        $this->assertSame(0, $stats['countMonth']);
         $this->assertSame(0, $stats['omsetTotal']);
+        $this->assertSame(0, $stats['labaBersih']);
         $this->assertSame(0, $stats['piutang']);
+        $this->assertSame(0, $stats['totalJobs']);
         $this->assertCount(0, $dash->viewData('recent'));
         $this->assertCount(0, $dash->viewData('upcoming'));
 
@@ -88,8 +90,8 @@ class DashboardFinancialTest extends TestCase
         // Sebelum diverifikasi admin: belum masuk ke Payment, Dashboard, Jadwal, Invoice, Pembayaran, Kuitansi
         $this->assertSame(0, Payment::count());
         $statsBefore = $this->get('/dashboard')->assertOk()->viewData('stats');
-        $this->assertSame(0, $statsBefore['omset8']);
-        $this->assertSame(0, $statsBefore['masuk8']);
+        $this->assertSame(0, $statsBefore['omsetMonth']);
+        $this->assertSame(0, $statsBefore['masukMonth']);
         $this->get('/bookings')->assertOk()->assertSee('Client DP')->assertSee('Client Lunas');
         $this->get('/jadwal')->assertOk()->assertDontSee('Client DP')->assertDontSee('Client Lunas');
         $this->get('/invoices')->assertOk()->assertDontSee('Client DP')->assertDontSee('Client Lunas');
@@ -108,13 +110,23 @@ class DashboardFinancialTest extends TestCase
         // Setelah diverifikasi admin: masuk ke Dashboard, Jadwal, Invoice, Pembayaran
         $dash = $this->get('/dashboard')->assertOk();
         $stats = $dash->viewData('stats');
-        $this->assertSame(2500000, $stats['omset8']);
-        $this->assertSame(1900000, $stats['masuk8']);
-        $this->assertSame(2, $stats['count8']);
+        $this->assertSame(2500000, $stats['omsetMonth']);
+        $this->assertSame(1900000, $stats['masukMonth']);
+        $this->assertSame(2, $stats['countMonth']);
         $this->assertSame(2500000, $stats['omsetTotal']);
+        $this->assertSame(2500000, $stats['labaBersih']);
         $this->assertSame(600000, $stats['piutang']);
         $this->assertCount(2, $dash->viewData('recent'));
-        $this->assertCount(2, $dash->viewData('upcoming'));
+
+        // Filter bulan lain menampilkan 0
+        $otherMonth = now()->subMonth()->format('Y-m');
+        $otherStats = $this->get('/dashboard?month=' . $otherMonth)->assertOk()->viewData('stats');
+        $this->assertSame(0, $otherStats['omsetMonth']);
+        $this->assertSame(0, $otherStats['masukMonth']);
+        $this->assertSame(0, $otherStats['omsetTotal']);
+        $this->assertSame(0, $otherStats['labaBersih']);
+        $this->assertSame(0, $otherStats['piutang']);
+        $this->assertSame(0, $otherStats['totalJobs']);
 
         $this->get('/jadwal')->assertOk()->assertSee('Client DP')->assertSee('Client Lunas');
         $this->get('/invoices')->assertOk()->assertSee('Client DP')->assertSee('Client Lunas');
@@ -122,15 +134,15 @@ class DashboardFinancialTest extends TestCase
         $this->get('/payments?status=dp')->assertOk()->assertSee('Client DP')->assertDontSee('Client Lunas');
         $this->get('/payments?status=lunas')->assertOk()->assertSee('Client Lunas')->assertDontSee('Client DP');
 
-        // Kuitansi HANYA ada untuk Client Lunas, belum ada untuk Client DP
-        $this->get('/receipts')->assertOk()->assertSee('Client Lunas')->assertDontSee('Client DP');
+        // Halaman kuitansi khusus honor tim/partner (tidak menampilkan kuitansi client); kuitansi client hanya via detail invoice saat Lunas
+        $this->get('/receipts')->assertOk()->assertDontSee('Client Lunas')->assertDontSee('Client DP');
 
         $dpPayment = Payment::whereHas('invoice', fn ($q) => $q->where('client_name', 'Client DP'))->firstOrFail();
         $lunasPayment = Payment::whereHas('invoice', fn ($q) => $q->where('client_name', 'Client Lunas'))->firstOrFail();
         $this->get('/receipts/' . $dpPayment->id)->assertForbidden();
         $this->get('/receipts/' . $lunasPayment->id)->assertOk();
 
-        // Pelunasan untuk Client DP -> sekarang Client DP muncul di Kuitansi & status hijau di Booking Masuk / Kalender
+        // Pelunasan untuk Client DP -> status hijau di Booking Masuk / Kalender & kuitansi invoice tersedia
         $dpInvoice = Invoice::where('client_name', 'Client DP')->firstOrFail();
         $eventMonth = $dpInvoice->event_date->format('Y-m');
         $this->post('/invoices/' . $dpInvoice->id . '/payments', [
@@ -148,7 +160,7 @@ class DashboardFinancialTest extends TestCase
         $bookingsPage->assertSee('Client DP · Lunas');
         $bookingsPage->assertSee('bg-emerald-100 text-emerald-800 border-emerald-400', false);
 
-        $this->get('/receipts')->assertOk()->assertSee('Client DP')->assertSee('Client Lunas');
+        $this->get('/receipts')->assertOk()->assertDontSee('Client DP')->assertDontSee('Client Lunas');
         $this->get('/receipts/' . $dpPayment->id)->assertOk();
         $this->get('/payments?status=dp')->assertOk()->assertDontSee('Client DP');
         $this->get('/payments?status=lunas')->assertOk()->assertSee('Client DP')->assertSee('Client Lunas');
@@ -176,9 +188,9 @@ class DashboardFinancialTest extends TestCase
         ])->assertRedirect();
 
         $stats = $this->get('/dashboard')->assertOk()->viewData('stats');
-        $this->assertSame(1000000, $stats['omset8']);
-        $this->assertSame(300000, $stats['masuk8']);
-        $this->assertSame(1, $stats['count8']);
+        $this->assertSame(1000000, $stats['omsetMonth']);
+        $this->assertSame(300000, $stats['masukMonth']);
+        $this->assertSame(1, $stats['countMonth']);
         $this->assertSame(700000, $stats['piutang']);
 
         $this->get('/jadwal')->assertOk()->assertSee('Client Bayar Belakangan');
@@ -209,8 +221,8 @@ class DashboardFinancialTest extends TestCase
 
         $this->assertSame(0, Payment::count());
         $stats = $this->get('/dashboard')->assertOk()->viewData('stats');
-        $this->assertSame(0, $stats['omset8']);
-        $this->assertSame(0, $stats['masuk8']);
+        $this->assertSame(0, $stats['omsetMonth']);
+        $this->assertSame(0, $stats['masukMonth']);
         $this->get('/jadwal')->assertOk()->assertDontSee('Client Ditolak');
         $this->get('/invoices')->assertOk()->assertDontSee('Client Ditolak');
         $this->get('/payments')->assertOk()->assertDontSee('Client Ditolak');

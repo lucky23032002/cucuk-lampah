@@ -1,6 +1,9 @@
 <?php
 namespace App\Models;
 
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\URL;
+
 class Invoice extends BaseModel
 {
     protected function casts(): array
@@ -25,6 +28,15 @@ class Invoice extends BaseModel
                     ->where('status', 'diterima')
                     ->whereIn('payment_choice', ['dp', 'lunas'])
                 );
+        });
+    }
+
+    public function scopeScheduled($q)
+    {
+        return $q->where(function ($w) {
+            $w->whereDoesntHave('booking')
+                ->orWhereHas('payments')
+                ->orWhereHas('booking', fn ($b) => $b->where('status', 'diterima'));
         });
     }
 
@@ -93,6 +105,29 @@ class Invoice extends BaseModel
     {
         return ['belum' => 'bg-red-100 text-red-700', 'booking' => 'bg-stone-100 text-stone-700', 'dp' => 'bg-amber-100 text-amber-700', 'lunas' => 'bg-emerald-100 text-emerald-700'][$this->status];
     }
+    public static function hasEventPassed(?Carbon $date, ?string $time): bool
+    {
+        if (!$date) {
+            return false;
+        }
+
+        $dateStr = $date->toDateString();
+        if (preg_match_all('/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/', (string) $time, $matches, PREG_SET_ORDER)) {
+            $last = end($matches);
+            $eventAt = Carbon::parse(sprintf('%s %02d:%02d:00', $dateStr, (int) $last[1], (int) $last[2]));
+            return now()->greaterThan($eventAt);
+        }
+
+        return now()->greaterThan($date->copy()->endOfDay());
+    }
+    public function getIsEventFinishedAttribute(): bool
+    {
+        return static::hasEventPassed($this->event_date, $this->event_time);
+    }
+    public function getScheduleStatusAttribute(): string
+    {
+        return ($this->status === 'lunas' && $this->is_event_finished) ? 'selesai_lunas' : $this->status;
+    }
     public function getEventTypeLabelAttribute(): string { return Package::CATEGORIES[$this->event_type] ?? ($this->event_type ?: '-'); }
 
     public static function waNumber(?string $phone): string
@@ -105,14 +140,73 @@ class Invoice extends BaseModel
 
     public function getWaUrlAttribute(): string
     {
+        $msg = "Assalamu’alaikum, selamat pagi/siang\n\n"
+            . "Kami dari Cucuk Lampah IJ Art ingin mengingatkan kembali terkait invoice pembayaran untuk job yang telah disepakati sebelumnya.\n\n"
+            . "Mohon apabila berkenan, pembayaran dapat segera diselesaikan sesuai kesepakatan. Jika pembayaran sudah dilakukan, mohon abaikan pesan ini dan kami ucapkan terima kasih.\n\n"
+            . "Terima kasih atas kepercayaan dan kerja samanya.";
+        return 'https://wa.me/' . self::waNumber($this->client_phone) . '?text=' . rawurlencode($msg);
+    }
+
+    public function getWaDocumentUrlAttribute(): string
+    {
         $v = VendorProfile::current();
         $rp = fn ($n) => 'Rp ' . number_format($n, 0, ',', '.');
-        $msg = "Halo Kak {$this->client_name}, kami dari {$v->name}. Mengingatkan invoice {$this->number}"
-            . ($this->event_date ? " untuk acara {$this->event_type_label} tanggal " . $this->event_date->translatedFormat('d F Y') : '')
-            . ".\nTotal tagihan: {$rp($this->total)}\nSudah dibayar: {$rp($this->paid)}\nSisa pembayaran: {$rp($this->balance)}"
-            . ($v->bank_account ? "\n\nPembayaran ke {$v->bank_name} {$v->bank_account} a.n. {$v->bank_holder}" : '')
-            . "\n\nTerima kasih 🙏";
+        $docUrl = URL::signedRoute('invoices.public.document', $this);
+        $msg = "Assalamu’alaikum Kak {$this->client_name}\n\n"
+            . "Berikut kami kirimkan *Surat Perjanjian Kerja Sama (MOU) & Invoice* dari *{$v->name}*:\n"
+            . "- No. Invoice: {$this->number}\n"
+            . ($this->event_date ? "- Tanggal Acara: " . $this->event_date->translatedFormat('d F Y') . ($this->event_time ? " ({$this->event_time})" : '') . "\n" : '')
+            . "- Total Tagihan: {$rp($this->total)}\n"
+            . "- Sudah Dibayar: {$rp($this->paid)}\n"
+            . "- Sisa Pembayaran: {$rp($this->balance)}\n"
+            . ($v->bank_account ? "\nPembayaran ke:\n{$v->bank_name} {$v->bank_account} a.n. {$v->bank_holder}\n" : '')
+            . "\nSilakan buka tautan berikut untuk melihat & mencetak MOU dan Invoice:\n{$docUrl}\n\n"
+            . "Terima kasih atas kepercayaan dan kerja samanya.";
         return 'https://wa.me/' . self::waNumber($this->client_phone) . '?text=' . rawurlencode($msg);
+    }
+
+    public static function buildPayoutWaUrl(?string $phone, string $recipientName, string $roleLabel, string $receiptNumber, int $amount, string $eventTitle, ?Carbon $eventDate, string $signedUrl): ?string
+    {
+        $num = self::waNumber($phone);
+        if ($num === '') {
+            return null;
+        }
+
+        $v = VendorProfile::current();
+        $nominal = 'Rp ' . number_format($amount, 0, ',', '.');
+        $dateText = $eventDate ? $eventDate->translatedFormat('d F Y') : '-';
+        $msg = "Assalamu’alaikum Kak {$recipientName}\n\n"
+            . "Berikut kami kirimkan *Kuitansi Pembayaran ({$roleLabel})* dari *{$v->name}*:\n"
+            . "- No. Kuitansi: {$receiptNumber}\n"
+            . "- Acara: {$eventTitle} ({$dateText})\n"
+            . "- Nominal: {$nominal}\n\n"
+            . "Silakan buka tautan berikut untuk melihat & mencetak/simpan PDF kuitansi:\n{$signedUrl}\n\n"
+            . "Terima kasih atas kerja samanya.";
+
+        return 'https://wa.me/' . $num . '?text=' . rawurlencode($msg);
+    }
+
+    public function getPartnerReceiptNumberAttribute(): string
+    {
+        return 'KUI-PTR-' . str_pad((string) $this->id, 5, '0', STR_PAD_LEFT);
+    }
+
+    public function getWaPartnerReceiptUrlAttribute(): ?string
+    {
+        if (!$this->partner || !$this->partner_fee_paid_at) {
+            return null;
+        }
+
+        return self::buildPayoutWaUrl(
+            $this->partner->phone,
+            $this->partner->contact_person ?: $this->partner->name,
+            'Partner · ' . ($this->partner->type ?: 'Partner'),
+            $this->partner_receipt_number,
+            (int) $this->partner_fee,
+            $this->client_name . ' (' . $this->event_type_label . ')',
+            $this->event_date,
+            URL::signedRoute('receipts.public.partner', $this)
+        );
     }
 
     public static function defaultMou(): string

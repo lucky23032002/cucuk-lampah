@@ -10,7 +10,7 @@
         <x-field name="password" label="Password" type="password" :hint="$user->exists ? 'Kosongkan bila tidak diganti' : 'Minimal 6 karakter'" :required="!$user->exists" />
     </div>
     <div><p class="mb-2 text-sm font-semibold">Peran anggota (boleh memilih lebih dari satu)</p><div class="grid grid-cols-2 gap-2">
-    @foreach(['penari'=>'Tim Penari','konten'=>'Tim Konten','fotografer'=>'Fotografer','videografer'=>'Videografer','editor_foto'=>'Editor Foto','editor_video'=>'Editor Video','asisten'=>'Asisten'] as $key=>$label)
+    @foreach(\App\Models\User::TEAM_ROLES as $key => $label)
       <label class="flex items-center gap-2 rounded-lg border border-stone-200 p-3 text-sm"><input type="checkbox" name="roles[]" value="{{ $key }}" @checked(in_array($key, old('roles', $user->exists ? $user->roles : ['penari'])))> {{ $label }}</label>
     @endforeach
     </div></div>

@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Models\{Invoice, User, VendorProfile, WaReminder};
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\{Cache, Http};
 
 class WhatsAppService
 {
@@ -51,7 +51,7 @@ class WhatsAppService
         $vendor = VendorProfile::first();
         $vendorName = $vendor?->name ?? 'Cucuk Lampah';
 
-        $invoices = Invoice::financial()
+        $invoices = Invoice::scheduled()
             ->with(['team.user', 'booking'])
             ->whereDate('event_date', $date->toDateString())
             ->orderBy('event_time')
@@ -110,7 +110,7 @@ class WhatsAppService
                     . "• Tanggal: {$dateStr}\n"
                     . "• Jam: {$timeStr}\n"
                     . "• Lokasi: {$locationStr}\n\n"
-                    . "Mohon bersiap dan konfirmasi ke admin bila ada kendala. Terima kasih 🙏";
+                    . "Mohon bersiap dan konfirmasi ke admin bila ada kendala. Terima kasih.";
 
                 $result = $this->send($dancer->phone, $msg);
                 WaReminder::updateOrCreate(
@@ -177,6 +177,112 @@ class WhatsAppService
             }
         }
 
+        if ($targetDate === null) {
+            try {
+                $now = now('Asia/Jakarta');
+                Cache::put('wa_h1_last_run_' . $now->toDateString(), true, $now->copy()->endOfDay()->addDay());
+                Cache::put('wa_h1_last_run_at', $now->toDateTimeString(), $now->copy()->addDays(7));
+                Cache::put('wa_h1_last_run_counts', $counts, $now->copy()->addDays(7));
+            } catch (\Throwable) {
+            }
+        }
+
         return $counts;
+    }
+
+    private static function autoPauseFlagPath(): string
+    {
+        return storage_path('app/private/wa_h1_auto_paused.flag');
+    }
+
+    private static function autoTimeFilePath(): string
+    {
+        return storage_path('app/private/wa_h1_reminder_time.txt');
+    }
+
+    public static function getAutoReminderTime(): string
+    {
+        $path = self::autoTimeFilePath();
+        if (is_file($path)) {
+            $val = trim((string) @file_get_contents($path));
+            if (preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $val)) {
+                return $val;
+            }
+        }
+
+        return '18:00';
+    }
+
+    public static function setAutoReminderTime(string $time): void
+    {
+        $path = self::autoTimeFilePath();
+        $dir = dirname($path);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+
+        file_put_contents($path, $time);
+
+        try {
+            Cache::forget('wa_h1_last_run_' . now('Asia/Jakarta')->toDateString());
+        } catch (\Throwable) {
+        }
+    }
+
+    public static function isAutoReminderEnabled(): bool
+    {
+        return !is_file(self::autoPauseFlagPath());
+    }
+
+    public static function setAutoReminderEnabled(bool $enabled): void
+    {
+        $path = self::autoPauseFlagPath();
+        $dir = dirname($path);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+
+        if ($enabled) {
+            if (is_file($path)) {
+                @unlink($path);
+            }
+            return;
+        }
+
+        file_put_contents($path, now('Asia/Jakarta')->toDateTimeString());
+    }
+
+    public static function runAutomaticFallbackIfDue(): void
+    {
+        try {
+            if (!self::isAutoReminderEnabled()) {
+                return;
+            }
+
+            $now = now('Asia/Jakarta');
+            if ($now->format('H:i') < self::getAutoReminderTime()) {
+                return;
+            }
+
+            $todayKey = $now->toDateString();
+            if (Cache::has('wa_h1_last_run_' . $todayKey)) {
+                return;
+            }
+
+            $lock = Cache::lock('wa_h1_dispatch_lock_' . $todayKey, 60);
+            if (!$lock->get()) {
+                return;
+            }
+
+            try {
+                if (!Cache::has('wa_h1_last_run_' . $todayKey)) {
+                    app(self::class)->dispatchTomorrowReminders();
+                }
+            } finally {
+                $lock->release();
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 }

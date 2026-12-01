@@ -1,7 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\{Account, Booking, Costume, Invoice, EditorTask, Package, VendorProfile, Payment};
+use App\Models\{Account, Booking, Costume, Invoice, EditorTask, Package, Partner, VendorProfile, Payment};
 use App\Services\Ledger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{DB, Storage};
@@ -119,17 +119,117 @@ class BookingController extends Controller
         $month = $request->input('month', now()->format('Y-m'));
         try { $start = \Carbon\Carbon::createFromFormat('Y-m', $month)->startOfMonth(); }
         catch (\Throwable $e) { $start = now()->startOfMonth(); $month = $start->format('Y-m'); }
-        $bookings = Booking::with(['invoice' => fn ($q) => $q->withSum('payments', 'amount'), 'package'])->latest()->paginate(20)->withQueryString();
-        $calendarBookings = Booking::with(['invoice' => fn ($q) => $q->withSum('payments', 'amount')])
-            ->whereBetween('event_date', [$start->copy()->startOfMonth(), $start->copy()->endOfMonth()])
-            ->orderBy('event_date')->orderBy('event_time')->get();
+
+        $dateFilter = trim((string) $request->input('date', ''));
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFilter)) {
+            $dateFilter = '';
+        }
+        $partnerFilter = trim((string) $request->input('partner_id', ''));
+
+        $bookings = Booking::with(['invoice' => fn ($q) => $q->with('partner')->withSum('payments', 'amount'), 'package'])
+            ->when($dateFilter !== '', fn ($q) => $q->whereDate('event_date', $dateFilter))
+            ->when($partnerFilter !== '', fn ($q) => $q->whereHas('invoice', fn ($i) => $i->where('partner_id', $partnerFilter)))
+            ->latest('id')
+            ->paginate(20)
+            ->withQueryString();
+
+        $dateManualInvoices = $dateFilter !== ''
+            ? Invoice::doesntHave('booking')
+                ->with('partner')
+                ->withSum('payments', 'amount')
+                ->whereDate('event_date', $dateFilter)
+                ->when($partnerFilter !== '', fn ($q) => $q->where('partner_id', $partnerFilter))
+                ->latest('id')
+                ->get()
+            : collect();
+        $monthStart = $start->copy()->startOfMonth();
+        $monthEnd = $start->copy()->endOfMonth();
+
+        $u = auth()->user();
+        $isAdmin = $u->isAdmin();
+        $claimedJobs = $u->isEditor()
+            ? EditorTask::with(['invoice.partner', 'invoice.package', 'invoice.booking', 'invoice.team.user'])
+                ->whereHas('invoice.team', fn ($t) => $t->where('user_id', $u->id))
+                ->latest('id')
+                ->get()
+                ->sortBy(fn (EditorTask $t) => ($t->invoice?->event_date?->format('Y-m-d') ?? '9999-12-31') . ' ' . trim((string) ($t->invoice?->event_time ?? '')))
+                ->values()
+            : collect();
+        $availableJobsCount = $u->isEditor() ? EditorTask::availableForClaim()->count() : 0;
+        $bookingEvents = Booking::with(['invoice' => fn ($q) => $q->with('partner')->withSum('payments', 'amount')])
+            ->whereBetween('event_date', [$monthStart, $monthEnd])
+            ->when($partnerFilter !== '', fn ($q) => $q->whereHas('invoice', fn ($i) => $i->where('partner_id', $partnerFilter)))
+            ->get()
+            ->map(function (Booking $b) {
+                $p = $b->invoice?->partner;
+                $partnerLabel = $p ? $p->name . ($p->type ? ' (' . $p->type . ')' : '') : ($b->team_vendor ?: null);
+                return (object) [
+                    'date_key' => $b->event_date->format('Y-m-d'),
+                    'event_time' => $b->event_time,
+                    'client_name' => $b->client_name,
+                    'partner_label' => $partnerLabel,
+                    'calendar_status' => $b->calendar_status,
+                    'status_title' => $b->calendar_status === 'selesai_lunas' ? 'Selesai Acara & Lunas' : $b->payment_label,
+                    'url' => route('bookings.show', $b),
+                ];
+            });
+
+        $invoiceEvents = Invoice::doesntHave('booking')
+            ->with('partner')
+            ->withSum('payments', 'amount')
+            ->whereNotNull('event_date')
+            ->whereBetween('event_date', [$monthStart, $monthEnd])
+            ->when($partnerFilter !== '', fn ($q) => $q->where('partner_id', $partnerFilter))
+            ->get()
+            ->map(function (Invoice $inv) use ($isAdmin) {
+                $p = $inv->partner;
+                $partnerLabel = $p ? $p->name . ($p->type ? ' (' . $p->type . ')' : '') : null;
+                return (object) [
+                    'date_key' => $inv->event_date->format('Y-m-d'),
+                    'event_time' => $inv->event_time,
+                    'client_name' => $inv->client_name,
+                    'partner_label' => $partnerLabel,
+                    'calendar_status' => $inv->schedule_status,
+                    'status_title' => $inv->schedule_status === 'selesai_lunas' ? 'Selesai Acara & Lunas' : $inv->status_label,
+                    'url' => $isAdmin ? route('invoices.show', $inv) : null,
+                ];
+            });
+
+        $calendarBookings = $bookingEvents
+            ->concat($invoiceEvents)
+            ->sortBy(fn ($ev) => $ev->date_key . ' ' . trim((string) ($ev->event_time ?? '')))
+            ->values();
+
         $calendarStart = $start->copy()->startOfWeek(\Carbon\Carbon::MONDAY);
         $calendarEnd = $start->copy()->endOfMonth()->endOfWeek(\Carbon\Carbon::SUNDAY);
         $calendarDays = [];
         for ($day = $calendarStart->copy(); $day <= $calendarEnd; $day->addDay()) {
             $calendarDays[] = $day->copy();
         }
-        return view('bookings.index', compact('bookings', 'calendarBookings', 'start', 'calendarDays', 'month'));
+        $partners = Partner::orderBy('name')->get(['id', 'name', 'type']);
+
+        return view('bookings.index', compact('bookings', 'calendarBookings', 'start', 'calendarDays', 'month', 'dateFilter', 'partnerFilter', 'partners', 'dateManualInvoices', 'claimedJobs', 'availableJobsCount'));
+    }
+
+    public function pendingNotifications()
+    {
+        abort_unless(auth()->user()->canAccess('booking'), 403);
+        $summary = Booking::pendingSummary();
+
+        return response()->json([
+            'count' => $summary['count'],
+            'items' => $summary['items']->map(fn (Booking $b) => [
+                'id' => $b->id,
+                'code' => $b->code,
+                'client_name' => $b->client_name,
+                'event_date' => $b->event_date?->translatedFormat('d M Y') ?? '-',
+                'event_time' => $b->event_time ?: '',
+                'payment_label' => $b->payment_label,
+                'total' => 'Rp ' . number_format((int) $b->total, 0, ',', '.'),
+                'url' => route('bookings.show', $b),
+                'created_human' => $b->created_at?->diffForHumans() ?? '',
+            ])->values(),
+        ]);
     }
 
     public function show(Booking $booking)
@@ -141,6 +241,7 @@ class BookingController extends Controller
 
     public function update(Request $r, Booking $booking)
     {
+        abort_unless(auth()->user()->canAccess('booking'), 403, 'Akses hanya untuk melihat.');
         $d = $r->validate(['status' => 'required|in:diterima,ditolak', 'admin_note' => 'nullable|string']);
 
         if ($d['status'] === 'diterima' && $this->hasScheduleConflict($booking->event_date->toDateString(), $booking->event_time, $booking)) {
@@ -199,7 +300,7 @@ class BookingController extends Controller
 
     private function confirmedSlots(): array
     {
-        return Invoice::financial()
+        return Invoice::scheduled()
             ->whereNotNull('event_date')
             ->whereDate('event_date', '>=', today())
             ->orderBy('event_date')
@@ -228,7 +329,7 @@ class BookingController extends Controller
             }
         }
 
-        $invoiceMatches = Invoice::financial()
+        $invoiceMatches = Invoice::scheduled()
             ->whereDate('event_date', $date)
             ->when($ignore?->invoice_id, fn ($q, $id) => $q->whereKeyNot($id))
             ->get(['event_time']);

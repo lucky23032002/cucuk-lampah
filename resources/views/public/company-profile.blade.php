@@ -5,42 +5,84 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Company Profile · Visi, Misi &amp; Katalog · {{ $v->name }}</title>
     @include('partials.styles')
+    <style>
+        @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        @keyframes spinReverse { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+        @keyframes goldShimmer { 0% { transform: translateX(-120%) skewX(-20deg); } 100% { transform: translateX(220%) skewX(-20deg); } }
+        @keyframes heroFadeUp {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes goldTextFlow {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+        .animate-spin-slow { animation: spinSlow 26s linear infinite; }
+        .animate-spin-reverse { animation: spinReverse 38s linear infinite; }
+        .animate-hero-up { animation: heroFadeUp 0.75s cubic-bezier(0.22, 1, 0.36, 1) both; }
+        .animate-hero-delay-1 { animation-delay: 0.08s; }
+        .animate-hero-delay-2 { animation-delay: 0.16s; }
+        .animate-hero-delay-3 { animation-delay: 0.24s; }
+        .text-gold-flow {
+            background: linear-gradient(120deg, #ffffff 15%, #f6d58e 48%, #ffffff 82%);
+            background-size: 200% auto;
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            animation: goldTextFlow 7s ease-in-out infinite;
+        }
+        .btn-shimmer { position: relative; overflow: hidden; }
+        .btn-shimmer::after {
+            content: ''; position: absolute; inset: 0 auto 0 0; width: 45%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent);
+            animation: goldShimmer 3.6s ease-in-out infinite;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .animate-spin-slow, .animate-spin-reverse, .animate-hero-up, .text-gold-flow, .btn-shimmer::after {
+                animation: none !important;
+            }
+        }
+    </style>
 </head>
 <body class="relative bg-kraton-50 font-sans text-stone-800">
     <img src="{{ asset('images/logo-ij-art.png') }}" alt="" aria-hidden="true" class="pointer-events-none fixed left-1/2 top-1/2 z-0 h-72 w-72 -translate-x-1/2 -translate-y-1/2 select-none rounded-full object-contain opacity-[0.06] sm:h-[26rem] sm:w-[26rem]">
     {{-- Top Navigation --}}
-    <nav x-data="{ mobileOpen: false, scrolled: false }" @scroll.window="scrolled = window.scrollY > 24" :class="scrolled ? 'bg-kraton-950/95 border-amber-400/20 shadow-2xl shadow-black/40 py-2.5' : 'bg-kraton-950/85 border-white/10 py-3.5'" class="sticky top-0 z-40 border-b text-white backdrop-blur-xl transition-all duration-300">
-        <div class="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-amber-400/70 to-transparent"></div>
-        <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+    <nav x-data="{ mobileOpen: false, scrolled: false }" @scroll.window="scrolled = window.scrollY > 24" :class="scrolled ? 'bg-kraton-950/95 border-amber-400/25 shadow-2xl shadow-black/45 py-2.5' : 'bg-kraton-950/80 border-white/10 py-3.5'" class="sticky top-0 z-40 border-b text-white backdrop-blur-xl transition-all duration-300">
+        <div class="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-amber-400/75 to-transparent"></div>
+        <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
             {{-- Brand --}}
-            <a href="{{ route('public.profile') }}" class="group flex items-center gap-3">
-                <div class="relative">
-                    <div class="pointer-events-none absolute -inset-1 rounded-full bg-amber-400/20 opacity-0 blur transition group-hover:opacity-100"></div>
-                    <img src="{{ $v?->photo_url ?: asset('images/logo-ij-art.png') }}" class="relative h-10 w-10 rounded-full border border-amber-400/60 bg-kraton-950 object-cover shadow-md transition duration-200 group-hover:scale-105" alt="{{ $v->name }}">
+            <a href="{{ route('public.profile') }}" class="group flex min-w-0 items-center gap-3">
+                <div class="relative shrink-0">
+                    <div class="animate-spin-slow pointer-events-none absolute -inset-1 rounded-full border border-dashed border-amber-400/40 opacity-70 transition group-hover:opacity-100"></div>
+                    <img src="{{ $v?->photo_url ?: asset('images/logo-ij-art.png') }}" class="relative h-10 w-10 rounded-full border border-amber-400/60 bg-kraton-950 object-cover shadow-md transition duration-300 group-hover:scale-105" alt="{{ $v->name }}">
                 </div>
-                <div>
-                    <span class="block font-serif text-lg font-bold leading-none tracking-wide text-white transition group-hover:text-amber-200">{{ $v->name }}</span>
-                    <span class="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-400/90">
-                        <span class="text-amber-400">✦</span> IJ Art · Ploso Jombang
+                <div class="min-w-0">
+                    <span class="block truncate font-serif text-lg font-bold leading-none tracking-wide text-white transition group-hover:text-amber-200">{{ $v->name }}</span>
+                    <span class="mt-0.5 flex items-center gap-1 truncate text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-400/90">
+                        <span class="text-amber-400">✦</span> {{ $v->city ?: 'IJ Art · Ploso Jombang' }}
                     </span>
                 </div>
             </a>
 
             {{-- Center Floating Pill Nav (Desktop) --}}
             <div class="hidden items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] p-1 backdrop-blur-md md:flex">
-                <a href="#keunggulan" class="rounded-full px-3.5 py-1.5 text-xs font-semibold text-stone-200 transition hover:bg-white/10 hover:text-amber-300">Keunggulan</a>
-                <a href="#visi-misi" class="rounded-full px-3.5 py-1.5 text-xs font-semibold text-stone-200 transition hover:bg-white/10 hover:text-amber-300">Visi &amp; Misi</a>
-                <a href="#katalog" class="rounded-full px-3.5 py-1.5 text-xs font-semibold text-stone-200 transition hover:bg-white/10 hover:text-amber-300">Galeri Kostum</a>
-                <a href="#alur" class="rounded-full px-3.5 py-1.5 text-xs font-semibold text-stone-200 transition hover:bg-white/10 hover:text-amber-300">Alur Booking</a>
+                <a href="#keunggulan" class="rounded-full px-3.5 py-1.5 text-xs font-semibold text-stone-200 transition duration-200 hover:bg-white/10 hover:text-amber-300">Keunggulan</a>
+                <a href="#visi-misi" class="rounded-full px-3.5 py-1.5 text-xs font-semibold text-stone-200 transition duration-200 hover:bg-white/10 hover:text-amber-300">Visi &amp; Misi</a>
+                <a href="#katalog" class="rounded-full px-3.5 py-1.5 text-xs font-semibold text-stone-200 transition duration-200 hover:bg-white/10 hover:text-amber-300">Galeri Kostum</a>
+                <a href="#alur" class="rounded-full px-3.5 py-1.5 text-xs font-semibold text-stone-200 transition duration-200 hover:bg-white/10 hover:text-amber-300">Alur Booking</a>
                 @if(!empty($waNumber))
-                    <a href="https://wa.me/{{ $waNumber }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/15 hover:text-emerald-200">
-                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span> WhatsApp
+                    <a href="https://wa.me/{{ $waNumber }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-emerald-300 transition duration-200 hover:bg-emerald-500/15 hover:text-emerald-200">
+                        <span class="relative flex h-2 w-2">
+                            <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
+                            <span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-400"></span>
+                        </span>
+                        WhatsApp
                     </a>
                 @endif
             </div>
 
             {{-- Right Actions --}}
-            <div class="flex items-center gap-2 sm:gap-2.5">
+            <div class="flex shrink-0 items-center gap-2 sm:gap-2.5">
                 @auth
                     <a href="{{ route('dashboard') }}" class="hidden items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-semibold text-stone-200 transition hover:border-amber-400/40 hover:bg-white/10 hover:text-white sm:inline-flex">
                         Dashboard
@@ -51,16 +93,12 @@
                         Portal Tim
                     </a>
                 @endauth
-                @if($bookingWaUrl)
-                    <a href="{{ $bookingWaUrl }}" target="_blank" rel="noopener noreferrer" class="btn btn-gold btn-sm rounded-full px-4 py-2 text-xs font-bold shadow-lg shadow-amber-950/40 sm:px-5">
-                        Booking Sekarang →
-                    </a>
-                @else
-                    <a href="{{ route('booking.create') }}" class="btn btn-gold btn-sm rounded-full px-4 py-2 text-xs font-bold shadow-lg shadow-amber-950/40 sm:px-5">
-                        Booking Sekarang →
-                    </a>
-                @endif
-                <button type="button" @click="mobileOpen = !mobileOpen" class="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-stone-200 transition hover:bg-white/15 md:hidden" aria-label="Menu navigasi">
+                <a href="{{ $bookingWaUrl ?: route('booking.create') }}" @if($bookingWaUrl) target="_blank" rel="noopener noreferrer" @endif class="btn btn-gold btn-sm btn-shimmer rounded-full px-3.5 py-2 text-xs font-bold shadow-lg shadow-amber-950/40 sm:px-5">
+                    <span class="hidden sm:inline">Booking Sekarang</span>
+                    <span class="sm:hidden">Booking</span>
+                    <span>→</span>
+                </a>
+                <button type="button" @click="mobileOpen = !mobileOpen" class="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-stone-200 transition hover:border-amber-400/40 hover:bg-white/15 md:hidden" aria-label="Menu navigasi">
                     <svg x-show="!mobileOpen" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
                     <svg x-show="mobileOpen" x-cloak class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
@@ -68,7 +106,7 @@
         </div>
 
         {{-- Mobile Dropdown Drawer --}}
-        <div x-show="mobileOpen" x-cloak x-transition class="border-t border-white/10 bg-kraton-950/95 px-4 pb-4 pt-3 md:hidden">
+        <div x-show="mobileOpen" x-cloak x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 -translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100 translate-y-0" x-transition:leave-end="opacity-0 -translate-y-2" class="border-t border-white/10 bg-kraton-950/95 px-4 pb-4 pt-3 backdrop-blur-xl md:hidden">
             <div class="grid gap-1.5 text-sm font-semibold">
                 <a @click="mobileOpen = false" href="#keunggulan" class="rounded-xl px-3.5 py-2.5 text-stone-200 transition hover:bg-white/10 hover:text-amber-300">✦ Keunggulan Layanan</a>
                 <a @click="mobileOpen = false" href="#visi-misi" class="rounded-xl px-3.5 py-2.5 text-stone-200 transition hover:bg-white/10 hover:text-amber-300">◈ Visi &amp; Misi</a>
@@ -87,35 +125,62 @@
     </nav>
 
     {{-- Hero Section --}}
-    <header class="relative overflow-hidden bg-kraton-950 bg-kawung px-4 py-20 text-center text-white sm:py-28">
+    <header class="relative overflow-hidden bg-kraton-950 bg-kawung px-4 pb-20 pt-14 text-center text-white sm:px-6 sm:pb-28 sm:pt-20">
+        {{-- Ambient Radial Glows --}}
         <div class="pointer-events-none absolute left-1/2 top-0 h-80 w-[36rem] -translate-x-1/2 rounded-full bg-amber-500/15 blur-3xl"></div>
-        <img src="{{ asset('images/logo-ij-art.png') }}" alt="" aria-hidden="true" class="pointer-events-none absolute left-1/2 top-1/2 h-[26rem] w-[26rem] -translate-x-1/2 -translate-y-1/2 select-none rounded-full object-contain opacity-[0.14] drop-shadow-[0_0_60px_rgba(223,177,83,0.3)] sm:h-[34rem] sm:w-[34rem]">
+        <div class="pointer-events-none absolute -bottom-24 left-1/4 h-56 w-56 rounded-full bg-amber-600/10 blur-3xl"></div>
+
+        {{-- Rotating Mandala Halo Backdrop --}}
+        <div class="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+            <div class="animate-spin-slow h-72 w-72 rounded-full border border-dashed border-amber-400/15 sm:h-[28rem] sm:w-[28rem]"></div>
+        </div>
+        <div class="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+            <div class="animate-spin-reverse h-56 w-56 rounded-full border border-dotted border-amber-300/20 sm:h-[22rem] sm:w-[22rem]"></div>
+        </div>
+        <img src="{{ asset('images/logo-ij-art.png') }}" alt="" aria-hidden="true" class="pointer-events-none absolute left-1/2 top-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2 select-none rounded-full object-contain opacity-[0.13] drop-shadow-[0_0_60px_rgba(223,177,83,0.3)] sm:h-[26rem] sm:w-[26rem]">
+
         <div class="relative z-10 mx-auto max-w-3xl">
-            <div class="animate-float-slow relative mx-auto mb-5 inline-block">
-                <div class="pointer-events-none absolute -inset-3 rounded-full bg-amber-400/20 blur-lg"></div>
+            {{-- Floating Emblem Crest --}}
+            <div class="animate-hero-up relative mx-auto mb-5 inline-flex items-center justify-center">
+                <div class="animate-float-slow relative">
+                    <div class="animate-spin-slow pointer-events-none absolute -inset-2.5 rounded-full border border-dashed border-amber-400/45"></div>
+                    <div class="pointer-events-none absolute -inset-1.5 rounded-full bg-amber-400/20 blur-md"></div>
+                    <img src="{{ $v?->photo_url ?: asset('images/logo-ij-art.png') }}" alt="{{ $v->name }}" class="relative h-16 w-16 rounded-full border-2 border-amber-300/80 bg-kraton-950 object-cover shadow-2xl sm:h-20 sm:w-20">
+                </div>
             </div>
-            <div class="mb-5 inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-500/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.25em] text-amber-300">
-                <span>✦</span>
-                <span>Seni Tari &amp; Kirab Adat Jawa</span>
-                <span>✦</span>
+
+            <div class="animate-hero-up animate-hero-delay-1 mb-4 flex justify-center">
+                <span class="inline-flex items-center gap-2 rounded-full border border-amber-400/35 bg-amber-500/10 px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.24em] text-amber-300 backdrop-blur-sm sm:text-[11px]">
+                    <span>✦</span>
+                    <span>Seni Tari &amp; Kirab Adat Jawa</span>
+                    <span>✦</span>
+                </span>
             </div>
-            <h1 class="font-serif text-5xl font-bold tracking-tight text-white sm:text-6xl lg:text-7xl">Cucuk Lampah</h1>
-            <div class="mx-auto mt-4 flex max-w-xs items-center gap-3 text-amber-400/60">
-                <span class="h-px flex-1 bg-gradient-to-r from-transparent to-amber-400/60"></span>
+
+            <h1 class="animate-hero-up animate-hero-delay-2 text-gold-flow font-serif text-4xl font-bold tracking-tight sm:text-6xl lg:text-7xl">
+                {{ $v->name }}
+            </h1>
+
+            <div class="animate-hero-up animate-hero-delay-2 mx-auto mt-4 flex max-w-xs items-center gap-3 text-amber-400/65">
+                <span class="h-px flex-1 bg-gradient-to-r from-transparent to-amber-400/70"></span>
                 <span class="text-xs">❖</span>
-                <span class="h-px flex-1 bg-gradient-to-l from-transparent to-amber-400/60"></span>
+                <span class="h-px flex-1 bg-gradient-to-l from-transparent to-amber-400/70"></span>
             </div>
-            <p class="mx-auto mt-4 max-w-xl text-base leading-relaxed text-stone-300 sm:text-lg">
-                IJ Art Production
+
+            <p class="animate-hero-up animate-hero-delay-3 mx-auto mt-3 max-w-xl text-sm font-medium leading-relaxed text-stone-200 sm:text-lg">
+                {{ $v->tagline ?: 'IJ Art Production' }}
             </p>
             @if($v->city)
-                <p class="mt-3 text-xs font-medium uppercase tracking-widest text-stone-400">Berbasis di {{ $v->city }}</p>
+                <p class="animate-hero-up animate-hero-delay-3 mt-1.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-amber-300/75">
+                    Berbasis di {{ $v->city }}
+                </p>
             @endif
-            <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
-                <a href="{{ $bookingWaUrl }}" class="btn btn-gold rounded-full px-7 py-3.5 text-sm font-bold shadow-xl shadow-amber-950/50">
+
+            <div class="animate-hero-up animate-hero-delay-3 mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+                <a href="{{ $bookingWaUrl ?: route('booking.create') }}" @if($bookingWaUrl) target="_blank" rel="noopener noreferrer" @endif class="btn btn-gold btn-shimmer w-full rounded-full px-7 py-3.5 text-sm font-bold shadow-xl shadow-amber-950/50 sm:w-auto">
                     Booking Jadwal Sekarang →
                 </a>
-                <a href="#visi-misi" class="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10">
+                <a href="#visi-misi" class="inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/20 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white backdrop-blur-sm transition duration-200 hover:-translate-y-0.5 hover:border-amber-400/40 hover:bg-white/10 sm:w-auto">
                     Lihat Visi &amp; Misi ↓
                 </a>
             </div>
@@ -308,18 +373,46 @@
         </section>
     </main>
 
-    <footer class="border-t border-stone-200 bg-white py-10 text-center text-xs text-stone-500">
-        <div class="mx-auto max-w-5xl px-4">
-            <p class="font-serif text-lg font-bold text-stone-900">{{ $v->name }}</p>
-            @if($v->address)<p class="mt-1 text-stone-500">{{ $v->address }}</p>@endif
-            <div class="mt-4 flex flex-wrap items-center justify-center gap-4">
-                <a href="{{ route('booking.create') }}" class="font-semibold text-amber-700 hover:underline">Form Booking</a>
-                @if(!empty($waNumber))
-                    <span>·</span>
-                    <a href="https://wa.me/{{ $waNumber }}" target="_blank" rel="noopener noreferrer" class="font-semibold text-emerald-700 hover:underline">WhatsApp: {{ $waDisplay ?? $v->whatsapp }}</a>
-                @endif
+    <footer class="relative mt-10 border-t border-amber-400/25 bg-kraton-950 bg-kawung text-stone-300">
+        <div class="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-amber-400/70 to-transparent"></div>
+        <div class="mx-auto max-w-6xl px-4 py-7 sm:px-6">
+            <div class="flex flex-col items-center justify-between gap-5 text-center sm:flex-row sm:text-left">
+                <a href="{{ route('public.profile') }}" class="group flex items-center gap-3">
+                    <div class="relative shrink-0">
+                        <div class="animate-spin-slow pointer-events-none absolute -inset-1 rounded-full border border-dashed border-amber-400/40"></div>
+                        <img src="{{ $v?->photo_url ?: asset('images/logo-ij-art.png') }}" alt="{{ $v->name }}" class="relative h-9 w-9 rounded-full border border-amber-400/60 bg-kraton-900 object-cover transition group-hover:scale-105">
+                    </div>
+                    <div>
+                        <p class="font-serif text-lg font-bold leading-none text-white">{{ $v->name }}</p>
+                        <p class="mt-0.5 text-[11px] text-stone-400">{{ $v->address ?: ($v->city ?: 'IJ Art Production') }}</p>
+                    </div>
+                </a>
+
+                <div class="flex flex-wrap items-center justify-center gap-3 text-xs">
+                    <a href="{{ route('booking.create') }}" class="font-semibold text-amber-300 transition hover:text-amber-200">Form Booking</a>
+                    @if(!empty($waNumber))
+                        <span class="text-white/20">·</span>
+                        <a href="https://wa.me/{{ $waNumber }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 font-semibold text-emerald-300 transition hover:text-emerald-200">
+                            <span class="relative flex h-2 w-2">
+                                <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
+                                <span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-400"></span>
+                            </span>
+                            WhatsApp{{ $waDisplay ? ' · ' . $waDisplay : '' }}
+                        </a>
+                    @endif
+                    <span class="text-white/20">·</span>
+                    @auth
+                        <a href="{{ route('dashboard') }}" class="text-stone-300 transition hover:text-white">Dashboard</a>
+                    @else
+                        <a href="{{ route('login') }}" class="text-stone-400 transition hover:text-white">Portal Tim</a>
+                    @endauth
+                    <button type="button" onclick="window.scrollTo({ top: 0, behavior: 'smooth' })" title="Ke atas" aria-label="Kembali ke atas" class="inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-white/5 text-stone-300 transition hover:-translate-y-0.5 hover:border-amber-400/50 hover:text-amber-300">↑</button>
+                </div>
             </div>
-            <p class="mt-5 text-[11px] text-stone-400">© {{ date('Y') }} {{ $v->name }}. Seluruh hak cipta dilindungi.</p>
+
+            <div class="mt-5 border-t border-white/10 pt-4 text-center text-[11px] text-stone-400 sm:text-left">
+                © {{ date('Y') }} {{ $v->name }}. Seluruh hak cipta dilindungi.
+            </div>
         </div>
     </footer>
 </body>

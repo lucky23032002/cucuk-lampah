@@ -56,9 +56,9 @@
                         Booking Sekarang →
                     </a>
                 @else
-                    <!-- <a href="{{ route('booking.create') }}" class="btn btn-gold btn-sm rounded-full px-4 py-2 text-xs font-bold shadow-lg shadow-amber-950/40 sm:px-5">
+                    <a href="{{ $bookingWaUrl }}" class="btn btn-gold btn-sm rounded-full px-4 py-2 text-xs font-bold shadow-lg shadow-amber-950/40 sm:px-5">
                         Booking Sekarang →
-                    </a> -->
+                    </a>
                 @endif
                 <button type="button" @click="mobileOpen = !mobileOpen" class="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-stone-200 transition hover:bg-white/15 md:hidden" aria-label="Menu navigasi">
                     <svg x-show="!mobileOpen" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>

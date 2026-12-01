@@ -215,10 +215,6 @@
 
                         <div class="mt-5 space-y-3 text-sm">
                             <div class="flex items-center justify-between">
-                                <span class="text-stone-300">Estimasi penari</span>
-                                <strong id="dancerPreview" class="font-bold text-stone-100">1 Penari</strong>
-                            </div>
-                            <div class="flex items-center justify-between">
                                 <span class="text-stone-300">Total paket</span>
                                 <strong id="totalPreview" class="text-lg font-extrabold text-white">Rp 0</strong>
                             </div>
@@ -317,11 +313,9 @@
 
         const paidVal = choice.value === 'booking' ? 0 : Number(dp.value || 0);
         const balance = Math.max(total - paidVal, 0);
-        const dancers = Math.max(1, Math.ceil(total / 500000));
 
         badge.textContent = choice.value === 'lunas' ? 'LUNAS' : (choice.value === 'dp' ? 'DP / BELUM LUNAS' : 'BOOKING');
         badge.className = 'rounded-full px-3 py-1 text-[11px] font-bold ' + (choice.value === 'lunas' ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/30' : (choice.value === 'dp' ? 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/30' : 'bg-white/10 text-stone-200'));
-        document.getElementById('dancerPreview').textContent = dancers + ' Penari';
         document.getElementById('totalPreview').textContent = rupiah(total);
         document.getElementById('dpPreview').textContent = rupiah(paidVal);
         document.getElementById('balancePreview').textContent = rupiah(balance);

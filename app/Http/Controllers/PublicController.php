@@ -21,6 +21,7 @@ class PublicController extends Controller
             $rawWa = (string) ($adminUser?->phone ?? '');
         }
         $waNumber = Invoice::waNumber($rawWa);
+        $waDisplay = $rawWa !== '' ? $rawWa : null;
         $bookingWaUrl = $waNumber !== ''
             ? 'https://wa.me/' . $waNumber . '?text=' . rawurlencode("Halo {$v->name}, saya ingin melakukan booking. Mohon informasi lebih lanjut.")
             : null;
@@ -31,6 +32,7 @@ class PublicController extends Controller
             'costumes' => $costumes,
             'v' => $v,
             'waNumber' => $waNumber,
+            'waDisplay' => $waDisplay,
             'bookingWaUrl' => $bookingWaUrl,
         ]);
     }

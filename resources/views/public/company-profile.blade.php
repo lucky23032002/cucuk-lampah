@@ -32,8 +32,8 @@
                 <a href="#visi-misi" class="rounded-full px-3.5 py-1.5 text-xs font-semibold text-stone-200 transition hover:bg-white/10 hover:text-amber-300">Visi &amp; Misi</a>
                 <a href="#katalog" class="rounded-full px-3.5 py-1.5 text-xs font-semibold text-stone-200 transition hover:bg-white/10 hover:text-amber-300">Galeri Kostum</a>
                 <a href="#alur" class="rounded-full px-3.5 py-1.5 text-xs font-semibold text-stone-200 transition hover:bg-white/10 hover:text-amber-300">Alur Booking</a>
-                @if($v->whatsapp)
-                    <a href="https://wa.me/{{ \App\Models\Invoice::waNumber($v->whatsapp) }}" target="_blank" class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/15 hover:text-emerald-200">
+                @if(!empty($waNumber))
+                    <a href="https://wa.me/{{ $waNumber }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/15 hover:text-emerald-200">
                         <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span> WhatsApp
                     </a>
                 @endif
@@ -56,7 +56,7 @@
                         Booking Sekarang →
                     </a>
                 @else
-                    <a href="{{ $bookingWaUrl }}" class="btn btn-gold btn-sm rounded-full px-4 py-2 text-xs font-bold shadow-lg shadow-amber-950/40 sm:px-5">
+                    <a href="{{ route('booking.create') }}" class="btn btn-gold btn-sm rounded-full px-4 py-2 text-xs font-bold shadow-lg shadow-amber-950/40 sm:px-5">
                         Booking Sekarang →
                     </a>
                 @endif
@@ -74,8 +74,8 @@
                 <a @click="mobileOpen = false" href="#visi-misi" class="rounded-xl px-3.5 py-2.5 text-stone-200 transition hover:bg-white/10 hover:text-amber-300">◈ Visi &amp; Misi</a>
                 <a @click="mobileOpen = false" href="#katalog" class="rounded-xl px-3.5 py-2.5 text-stone-200 transition hover:bg-white/10 hover:text-amber-300">❖ Galeri Kostum &amp; Lakon</a>
                 <a @click="mobileOpen = false" href="#alur" class="rounded-xl px-3.5 py-2.5 text-stone-200 transition hover:bg-white/10 hover:text-amber-300">→ Alur Pemesanan</a>
-                @if($v->whatsapp)
-                    <a href="https://wa.me/{{ \App\Models\Invoice::waNumber($v->whatsapp) }}" target="_blank" class="rounded-xl px-3.5 py-2.5 text-emerald-300 transition hover:bg-emerald-500/10">💬 Konsultasi WhatsApp</a>
+                @if(!empty($waNumber))
+                    <a href="https://wa.me/{{ $waNumber }}" target="_blank" rel="noopener noreferrer" class="rounded-xl px-3.5 py-2.5 text-emerald-300 transition hover:bg-emerald-500/10">💬 Konsultasi WhatsApp</a>
                 @endif
                 @auth
                     <a href="{{ route('dashboard') }}" class="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-amber-200">Masuk ke Dashboard →</a>
@@ -313,10 +313,10 @@
             <p class="font-serif text-lg font-bold text-stone-900">{{ $v->name }}</p>
             @if($v->address)<p class="mt-1 text-stone-500">{{ $v->address }}</p>@endif
             <div class="mt-4 flex flex-wrap items-center justify-center gap-4">
-                <a href="{{ $bookingWaUrl }}" class="font-semibold text-amber-700 hover:underline">Form Booking</a>
-                @if($v->whatsapp)
+                <a href="{{ route('booking.create') }}" class="font-semibold text-amber-700 hover:underline">Form Booking</a>
+                @if(!empty($waNumber))
                     <span>·</span>
-                    <a href="https://wa.me/{{ \App\Models\Invoice::waNumber($v->whatsapp) }}" target="_blank" class="font-semibold text-emerald-700 hover:underline">WhatsApp: {{ $v->whatsapp }}</a>
+                    <a href="https://wa.me/{{ $waNumber }}" target="_blank" rel="noopener noreferrer" class="font-semibold text-emerald-700 hover:underline">WhatsApp: {{ $waDisplay ?? $v->whatsapp }}</a>
                 @endif
             </div>
             <p class="mt-5 text-[11px] text-stone-400">© {{ date('Y') }} {{ $v->name }}. Seluruh hak cipta dilindungi.</p>

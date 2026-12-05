@@ -260,20 +260,20 @@
                         @foreach([
                             [
                                 '01',
-                                'Pelestarian Pakem Tradisi',
-                                'Menjaga keaslian gerak tari klasik, tembang pengiring, serta tata krama prosesi adat Jawa agar tetap lestari dan berwibawa.',
+                                'Pelestarian Seni Tari Tradisi',
+                                'Menghadirkan keindahan seni tari tradisional melalui gerakan yang harmonis, iringan musik yang khas, serta nuansa budaya Jawa dalam setiap prosesi adat.',
                                 'M12 3v18m0-18c-2.5 3-6 4.5-9 5 1 4.5 3.5 8 9 10m0-15c2.5 3 6 4.5 9 5-1 4.5-3.5 8-9 10',
                             ],
                             [
                                 '02',
                                 'Busana & Tata Rias Autentik',
-                                'Menyajikan kostum tokoh pewayangan dan properti panggung yang terawat, detail, dan memukau sesuai karakter lakon acara.',
+                                'Menyajikan kostum tokoh pewayangan dan properti panggung yang terawat, detail, dan memukau sesuai karakter tokoh acara.',
                                 'M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z',
                             ],
                             [
                                 '03',
                                 'Sinergi Tim Profesional',
-                                'Berkoordinasi rapi bersama keluarga, Wedding Organizer, MC, dan tim dokumentasi agar puncak prosesi berjalan tepat waktu.',
+                                'Berkoordinasi rapi bersama keluarga, Wedding Organizer, MC, tim dokumentasi, serta semua vendor agar puncak prosesi berjalan tepat waktu.',
                                 'M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z',
                             ],
                             [

@@ -65,7 +65,7 @@
     </form>
 </div>
 
-<div class="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+<div class="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
     <div class="card border-t-4 border-t-amber-500 p-5 transition hover:shadow-md">
         <div class="flex items-center justify-between gap-2">
             <p class="text-[11px] font-bold uppercase tracking-wider text-stone-500">Total Omset Bulan Ini</p>
@@ -90,7 +90,7 @@
         </p>
     </div>
 
-    <a href="{{ route('payments.index', ['status' => 'open', 'month' => $month]) }}" class="card group block border-t-4 border-t-red-500 p-5 transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-red-400">
+    <a href="{{ route('payments.index', ['status' => 'open', 'month' => $month]) }}" class="card group block border-t-4 border-t-red-500 p-5 transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-red-400 sm:col-span-2 lg:col-span-1">
         <div class="flex items-center justify-between gap-2">
             <p class="text-[11px] font-bold uppercase tracking-wider text-stone-500 group-hover:text-red-700">Sisa Piutang (Belum Lunas)</p>
             <span class="rounded-lg bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-700">{{ $stats['unpaidCount'] }} belum lunas</span>
@@ -101,7 +101,9 @@
             <span class="font-bold text-red-600 group-hover:underline">Cek pembayaran →</span>
         </p>
     </a>
+</div>
 
+<div class="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
     <div class="card border-t-4 border-t-stone-800 p-5 transition hover:shadow-md">
         <div class="flex items-center justify-between gap-2">
             <p class="text-[11px] font-bold uppercase tracking-wider text-stone-500">Total Job Bulan Ini</p>
@@ -110,6 +112,18 @@
         <p class="mt-2.5 text-2xl font-extrabold tracking-tight text-stone-900 tabular-nums">{{ $stats['totalJobs'] }} Job</p>
         <p class="mt-1.5 text-[11px] text-stone-400">{{ $stats['jobsUpcoming'] }} mendatang · {{ $stats['jobsFinished'] }} selesai acara</p>
     </div>
+
+    <a href="{{ route('schedules.index') }}" class="card group block border-t-4 border-t-amber-600 p-5 transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-amber-400">
+        <div class="flex items-center justify-between gap-2">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-stone-500 group-hover:text-amber-700">Total Job Keseluruhan</p>
+            <span class="rounded-lg bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">Semua Bulan</span>
+        </div>
+        <p class="mt-2.5 text-2xl font-extrabold tracking-tight text-stone-900 tabular-nums">{{ $stats['totalJobsAll'] }} Job</p>
+        <p class="mt-1.5 flex items-center justify-between text-[11px] text-stone-400">
+            <span>{{ $stats['jobsUpcomingAll'] }} mendatang · {{ $stats['jobsFinishedAll'] }} selesai acara</span>
+            <span class="font-bold text-amber-700 group-hover:underline">Lihat semua jadwal →</span>
+        </p>
+    </a>
 </div>
 
 <div class="card mb-6 p-4 sm:p-5">

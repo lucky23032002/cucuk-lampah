@@ -212,14 +212,14 @@ class Invoice extends BaseModel
     public static function defaultMou(): string
     {
         return implode("\n", [
-            'PIHAK PERTAMA menyediakan jasa dokumentasi (foto dan/atau video) sesuai paket dan rincian pada invoice.',
-            'PIHAK KEDUA wajib membayar uang muka (DP) sesuai kesepakatan untuk mengunci tanggal acara.',
-            'Pelunasan dilakukan paling lambat pada hari pelaksanaan acara.',
-            'DP yang sudah dibayarkan tidak dapat dikembalikan apabila pembatalan dilakukan secara sepihak oleh PIHAK KEDUA.',
-            'Perubahan tanggal, waktu, atau lokasi acara harus disampaikan dan disepakati oleh kedua belah pihak.',
-            'Hasil dokumentasi diserahkan melalui tautan Google Drive setelah proses editing selesai.',
-            'Keadaan kahar (force majeure) yang menyebabkan acara tidak dapat dilaksanakan akan diselesaikan secara musyawarah.',
-            'Hal-hal yang belum diatur dalam perjanjian ini akan diselesaikan secara musyawarah untuk mufakat.',
+            'PIHAK PERTAMA bersedia menyediakan jasa penampilan seni sesuai dengan jenis pertunjukan, jumlah personel, serta paket layanan yang telah disepakati dan tercantum dalam invoice.',
+            'PIHAK KEDUA wajib melakukan pembayaran uang muka (DP) sebagai tanda jadi dan bentuk komitmen pemesanan untuk mengamankan tanggal pelaksanaan acara.',
+            'Pelunasan pembayaran wajib dilakukan paling lambat pada hari pelaksanaan acara, sesuai nominal yang tercantum dalam invoice.',
+            'Apabila terjadi pembatalan secara sepihak oleh PIHAK KEDUA, uang muka (DP) yang telah dibayarkan tidak dapat dikembalikan.',
+            'Setiap perubahan tanggal, waktu, maupun lokasi acara wajib dikomunikasikan dan mendapatkan persetujuan dari kedua belah pihak.',
+            'PIHAK PERTAMA bertanggung jawab untuk melaksanakan layanan sesuai dengan paket dan kesepakatan yang telah disetujui bersama.',
+            'Apabila terjadi keadaan kahar (force majeure) atau kondisi di luar kendali kedua belah pihak yang menyebabkan kerja sama tidak dapat dilaksanakan, penyelesaian akan dilakukan melalui musyawarah untuk mencapai kesepakatan bersama.',
+            'Hal-hal yang belum diatur dalam surat perjanjian ini akan dibicarakan dan diselesaikan secara musyawarah dengan mengutamakan kesepakatan kedua belah pihak.',
         ]);
     }
 }

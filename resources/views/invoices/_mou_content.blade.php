@@ -41,7 +41,7 @@
     <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-stone-500">Ketentuan Kerja Sama</p>
     <ol class="ml-4 mt-2 list-decimal space-y-1.5 text-justify text-xs leading-relaxed text-stone-700">
         @foreach(array_filter(array_map('trim', preg_split('/\r?\n/', $invoice->mou_clauses ?: \App\Models\Invoice::defaultMou()))) as $c)
-            <li>{{ $c }}</li>
+            <li>{{ preg_replace('/^\d+\.\s*/', '', $c) }}</li>
         @endforeach
     </ol>
 </div>

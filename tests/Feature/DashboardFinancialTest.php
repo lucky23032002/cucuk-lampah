@@ -228,4 +228,57 @@ class DashboardFinancialTest extends TestCase
         $this->get('/payments')->assertOk()->assertDontSee('Client Ditolak');
         $this->get('/receipts')->assertOk()->assertDontSee('Client Ditolak');
     }
+
+    public function test_total_jobs_overall_counts_all_months_and_upcoming_finished(): void
+    {
+        $user = $this->adminUser();
+
+        $pastInvoice = Invoice::create([
+            'number' => 'INV-202611-0001',
+            'invoice_date' => now()->subMonth()->startOfMonth(),
+            'client_name' => 'Acara Bulan Lalu',
+            'client_phone' => '081200000101',
+            'event_type' => 'wedding',
+            'event_date' => now()->subDays(5),
+            'subtotal' => 1000000,
+            'total' => 1000000,
+        ]);
+        $pastInvoice->payments()->create([
+            'receipt_number' => 'KWT-202611-0001',
+            'paid_at' => now()->subMonth()->startOfMonth(),
+            'amount' => 1000000,
+            'type' => 'pelunasan',
+            'method' => 'transfer',
+        ]);
+
+        $nextMonthInvoice = Invoice::create([
+            'number' => 'INV-202701-0001',
+            'invoice_date' => now()->addMonth()->startOfMonth(),
+            'client_name' => 'Acara Bulan Depan',
+            'client_phone' => '081200000102',
+            'event_type' => 'wedding',
+            'event_date' => now()->addMonth()->startOfMonth()->addDays(3),
+            'subtotal' => 1500000,
+            'total' => 1500000,
+        ]);
+        $nextMonthInvoice->payments()->create([
+            'receipt_number' => 'KWT-202701-0001',
+            'paid_at' => now()->addMonth()->startOfMonth(),
+            'amount' => 500000,
+            'type' => 'dp',
+            'method' => 'transfer',
+        ]);
+
+        $dash = $this->actingAs($user)->get('/dashboard')->assertOk();
+        $stats = $dash->viewData('stats');
+
+        $this->assertSame(2, $stats['totalJobsAll']);
+        $this->assertSame(1, $stats['jobsUpcomingAll']);
+        $this->assertSame(1, $stats['jobsFinishedAll']);
+
+        $dash->assertSee('Total Job Keseluruhan')
+            ->assertSee('Semua Bulan')
+            ->assertSee('2 Job')
+            ->assertSee('1 mendatang · 1 selesai acara');
+    }
 }

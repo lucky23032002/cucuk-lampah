@@ -91,6 +91,13 @@ class DashboardController extends Controller
             $jobsFinishedMonth = $scheduledMonthJobs->filter(fn ($i) => $i->is_event_finished)->count();
             $jobsUpcomingMonth = $totalJobsMonth - $jobsFinishedMonth;
 
+            $scheduledAllJobs = Invoice::scheduled()
+                ->whereNotNull('event_date')
+                ->get();
+            $totalJobsAll = $scheduledAllJobs->count();
+            $jobsFinishedAll = $scheduledAllJobs->filter(fn ($i) => $i->is_event_finished)->count();
+            $jobsUpcomingAll = $totalJobsAll - $jobsFinishedAll;
+
             $data += [
                 'month' => $month,
                 'monthStart' => $monthStart,
@@ -109,6 +116,9 @@ class DashboardController extends Controller
                     'totalJobs' => $totalJobsMonth,
                     'jobsFinished' => $jobsFinishedMonth,
                     'jobsUpcoming' => $jobsUpcomingMonth,
+                    'totalJobsAll' => $totalJobsAll,
+                    'jobsFinishedAll' => $jobsFinishedAll,
+                    'jobsUpcomingAll' => $jobsUpcomingAll,
                     'payoutTotal' => $payoutTotal,
                     'payoutPenari' => $payoutPenari,
                     'payoutPenariCount' => $penariPayouts->count(),

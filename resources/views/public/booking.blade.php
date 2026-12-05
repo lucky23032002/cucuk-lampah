@@ -130,6 +130,10 @@
                             <label class="label" for="client_phone">WhatsApp <span class="text-red-500">*</span></label>
                             <input id="client_phone" name="client_phone" value="{{ old('client_phone') }}" required maxlength="30" type="tel" placeholder="08xxxxxxxxxx" class="input">
                         </div>
+                        <div class="sm:col-span-2">
+                            <label class="label" for="ig_pengantin">IG Pengantin</label>
+                            <input id="ig_pengantin" name="ig_pengantin" value="{{ old('ig_pengantin') }}" maxlength="150" placeholder="Contoh: @raka_dinda atau link Instagram pengantin (opsional)" class="input">
+                        </div>
                         <div>
                             <label class="label" for="event_date">Tanggal acara <span class="text-red-500">*</span></label>
                             <input id="event_date" name="event_date" value="{{ old('event_date', now()->format('Y-m-d')) }}" required type="date" min="{{ now()->toDateString() }}" class="input">

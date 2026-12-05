@@ -28,9 +28,14 @@
             </div>
         </div>
 
+        @php
+            $igPengantin = $booking->ig_pengantin ?: ($booking->invoice?->editorTask?->vendor_instagrams['ig_pengantin'] ?? null);
+            $igUrl = \App\Models\EditorTask::instagramUrl($igPengantin);
+        @endphp
         <dl class="mt-5 grid gap-4 text-sm sm:grid-cols-2">
             <div><dt class="label">Tanggal &amp; Jam</dt><dd class="mt-1 font-semibold">@tgl($booking->event_date) · {{ $booking->event_time ?: '-' }}</dd></div>
             <div><dt class="label">Lokasi</dt><dd class="mt-1 font-semibold">{{ $booking->event_location }}</dd></div>
+            <div><dt class="label">IG Pengantin</dt><dd class="mt-1">@if($igUrl)<a href="{{ $igUrl }}" target="_blank" rel="noopener noreferrer" class="font-semibold text-amber-700 hover:underline">{{ $igPengantin }} ↗</a>@else{{ $igPengantin ?: '-' }}@endif</dd></div>
             <div><dt class="label">Paket</dt><dd class="mt-1">{{ $booking->package?->name ?: 'Custom / Input Nominal' }}</dd></div>
             <div><dt class="label">Tokoh / Lakon</dt><dd class="mt-1">{{ $booking->tokoh_lakon ?: '-' }}</dd></div>
             <div><dt class="label">Tim / Vendor</dt><dd class="mt-1">{{ $booking->team_vendor ?: '-' }}</dd></div>

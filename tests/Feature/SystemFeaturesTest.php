@@ -217,4 +217,33 @@ class SystemFeaturesTest extends TestCase
         $this->assertSame('0 18 * * *', $match->expression);
         $this->assertSame('Asia/Jakarta', $match->timezone);
     }
+
+    public function test_public_booking_saves_ig_pengantin_to_booking_and_editor_task(): void
+    {
+        $admin = $this->adminUser();
+
+        $this->get('/booking')
+            ->assertOk()
+            ->assertSee('IG Pengantin');
+
+        $this->post('/booking', [
+            'client_name' => 'Raka & Dinda',
+            'client_phone' => '081234567890',
+            'ig_pengantin' => '@raka_dinda',
+            'event_date' => now()->addDays(10)->toDateString(),
+            'event_time' => '10:00',
+            'event_location' => 'Gedung Graha Pena',
+            'package_price' => 1500000,
+            'payment_choice' => 'booking',
+        ])->assertRedirect();
+
+        $booking = Booking::firstOrFail();
+        $this->assertSame('@raka_dinda', $booking->ig_pengantin);
+        $this->assertSame('@raka_dinda', $booking->invoice?->editorTask?->vendor_instagrams['ig_pengantin'] ?? null);
+
+        $this->actingAs($admin)
+            ->get('/bookings/' . $booking->id)
+            ->assertOk()
+            ->assertSee('@raka_dinda');
+    }
 }

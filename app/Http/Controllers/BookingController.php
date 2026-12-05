@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 use App\Models\{Account, Booking, Costume, Invoice, EditorTask, Package, Partner, VendorProfile, Payment};
 use App\Services\Ledger;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\{DB, Storage};
+use Illuminate\Support\Facades\{DB, Schema, Storage};
 
 class BookingController extends Controller
 {
@@ -28,6 +28,7 @@ class BookingController extends Controller
         $d = $r->validate([
             'client_name' => 'required|string|max:255',
             'client_phone' => 'required|string|max:30',
+            'ig_pengantin' => 'nullable|string|max:150',
             'event_date' => 'required|date|after_or_equal:today',
             'event_time' => 'nullable|string|max:50',
             'event_location' => 'required|string|max:255',
@@ -87,9 +88,14 @@ class BookingController extends Controller
                 'qty' => 1,
                 'price' => $total,
             ]);
-            EditorTask::create(['invoice_id' => $invoice->id]);
+            $igPengantin = trim((string) ($d['ig_pengantin'] ?? ''));
+            $taskPayload = ['invoice_id' => $invoice->id];
+            if ($igPengantin !== '' && Schema::hasColumn('editor_tasks', 'vendor_instagrams')) {
+                $taskPayload['vendor_instagrams'] = ['ig_pengantin' => $igPengantin];
+            }
+            EditorTask::create($taskPayload);
 
-            Booking::create([
+            $bookingPayload = [
                 'client_name' => $d['client_name'],
                 'client_phone' => $d['client_phone'],
                 'event_type' => $eventDescription,
@@ -108,7 +114,11 @@ class BookingController extends Controller
                 'status' => 'menunggu_verifikasi',
                 'code' => $code,
                 'invoice_id' => $invoice->id,
-            ]);
+            ];
+            if (Schema::hasColumn('bookings', 'ig_pengantin')) {
+                $bookingPayload['ig_pengantin'] = $igPengantin !== '' ? $igPengantin : null;
+            }
+            Booking::create($bookingPayload);
         });
 
         return redirect()->route('booking.create')->with('booking_success', $code);
@@ -234,7 +244,7 @@ class BookingController extends Controller
 
     public function show(Booking $booking)
     {
-        $booking->load(['invoice.payments', 'package']);
+        $booking->load(['invoice.payments', 'invoice.editorTask', 'package']);
         $conflicts = $this->findConflictsForBooking($booking);
         return view('bookings.show', compact('booking', 'conflicts'));
     }

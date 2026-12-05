@@ -75,11 +75,21 @@
                 </div>
             @endif
 
-            @if($vendor->bank_account)
-                <div class="border-l-2 border-amber-500 pl-3.5">
+            @if($vendor->bank_account || $vendor->dana_number)
+                <div class="space-y-2 border-l-2 border-amber-500 pl-3.5">
                     <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-700">Pembayaran Ke</p>
-                    <p class="mt-1 font-bold text-stone-900">{{ $vendor->bank_name }} — {{ $vendor->bank_account }}</p>
-                    <p class="text-stone-600">a.n. {{ $vendor->bank_holder }}</p>
+                    @if($vendor->bank_account)
+                        <div>
+                            <p class="font-bold text-stone-900">{{ $vendor->bank_name }} — {{ $vendor->bank_account }}</p>
+                            <p class="text-stone-600">a.n. {{ $vendor->bank_holder ?: $vendor->name }}</p>
+                        </div>
+                    @endif
+                    @if($vendor->dana_number)
+                        <div>
+                            <p class="font-bold text-stone-900">DANA — {{ $vendor->dana_number }}</p>
+                            <p class="text-stone-600">a.n. {{ $vendor->dana_holder ?: ($vendor->bank_holder ?: $vendor->name) }}</p>
+                        </div>
+                    @endif
                 </div>
             @endif
 

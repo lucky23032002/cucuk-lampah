@@ -417,4 +417,44 @@ class SystemFeaturesTest extends TestCase
         $task = EditorTask::where('invoice_id', $invoice->id)->firstOrFail();
         $this->actingAs($dualUser)->get('/editor/' . $task->id . '/edit')->assertForbidden();
     }
+
+    public function test_vendor_dana_payment_info_appears_on_booking_invoice_print_and_wa_link(): void
+    {
+        $admin = $this->adminUser();
+
+        $this->actingAs($admin)->put('/vendor', [
+            'name' => 'Cucuk Lampah IJ Art',
+            'bank_name' => 'BCA',
+            'bank_account' => '1234567890',
+            'bank_holder' => 'Cucuk Lampah',
+            'dana_number' => '081299990000',
+            'dana_holder' => 'Admin Dana',
+        ])->assertRedirect();
+
+        $vendor = VendorProfile::current()->fresh();
+        $this->assertSame('081299990000', $vendor->dana_number);
+        $this->assertSame('Admin Dana', $vendor->dana_holder);
+
+        $this->get('/booking')
+            ->assertOk()
+            ->assertSee('DANA (Dompet Digital)')
+            ->assertSee('081299990000')
+            ->assertSee('Admin Dana');
+
+        $invoice = Invoice::create([
+            'number' => Invoice::nextNumber(),
+            'invoice_date' => today(),
+            'client_name' => 'Test Dana',
+            'client_phone' => '081233330000',
+            'subtotal' => 500000,
+            'total' => 500000,
+        ]);
+
+        $this->actingAs($admin)->get('/invoices/' . $invoice->id . '/print')
+            ->assertOk()
+            ->assertSee('DANA — 081299990000')
+            ->assertSee('Admin Dana');
+
+        $this->assertStringContainsString(rawurlencode('DANA 081299990000 a.n. Admin Dana'), $invoice->wa_document_url);
+    }
 }

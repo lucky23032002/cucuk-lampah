@@ -209,7 +209,7 @@
                     <div x-show="paymentChoice !== 'belum'" x-cloak>
                         <label class="label" for="payment_method">Metode Pembayaran</label>
                         <select id="payment_method" name="payment_method" class="input font-semibold">
-                            <option value="transfer" @selected(old('payment_method', 'transfer') === 'transfer')>Transfer Bank</option>
+                            <option value="transfer" @selected(old('payment_method', 'transfer') === 'transfer')>Transfer Bank / DANA</option>
                             <option value="tunai" @selected(old('payment_method') === 'tunai')>Tunai / Kas</option>
                         </select>
                     </div>
@@ -342,12 +342,23 @@
                     </div>
                 </div>
 
-                @if(isset($vendor) && $vendor?->bank_name && $vendor?->bank_account)
-                    <div class="mt-5 rounded-2xl border border-amber-400/30 bg-white/[0.06] p-4 text-xs">
-                        <p class="font-bold uppercase tracking-wider text-amber-300">Rekening Resmi</p>
-                        <p class="mt-1.5 text-stone-200">{{ $vendor->bank_name }}</p>
-                        <p class="mt-0.5 font-mono text-base font-extrabold tracking-wide text-white">{{ $vendor->bank_account }}</p>
-                        <p class="mt-0.5 text-stone-300">a.n. {{ $vendor->bank_holder ?: $vendor->name }}</p>
+                @if(isset($vendor) && (($vendor?->bank_name && $vendor?->bank_account) || $vendor?->dana_number))
+                    <div class="mt-5 space-y-3 rounded-2xl border border-amber-400/30 bg-white/[0.06] p-4 text-xs">
+                        <p class="font-bold uppercase tracking-wider text-amber-300">Pembayaran Resmi</p>
+                        @if($vendor->bank_name && $vendor->bank_account)
+                            <div>
+                                <p class="text-stone-200">{{ $vendor->bank_name }}</p>
+                                <p class="mt-0.5 font-mono text-base font-extrabold tracking-wide text-white">{{ $vendor->bank_account }}</p>
+                                <p class="mt-0.5 text-stone-300">a.n. {{ $vendor->bank_holder ?: $vendor->name }}</p>
+                            </div>
+                        @endif
+                        @if($vendor->dana_number)
+                            <div @class(['border-t border-white/10 pt-3' => $vendor->bank_name && $vendor->bank_account])>
+                                <p class="font-semibold text-sky-300">DANA (Dompet Digital)</p>
+                                <p class="mt-0.5 font-mono text-base font-extrabold tracking-wide text-white">{{ $vendor->dana_number }}</p>
+                                <p class="mt-0.5 text-stone-300">a.n. {{ $vendor->dana_holder ?: ($vendor->bank_holder ?: $vendor->name) }}</p>
+                            </div>
+                        @endif
                     </div>
                 @endif
 

@@ -233,12 +233,23 @@
                             </div>
                         </div>
 
-                        @if($v && $v->bank_name && $v->bank_account)
-                            <div class="mt-5 rounded-2xl border border-amber-400/30 bg-white/[0.06] p-4 text-xs">
-                                <p class="font-bold uppercase tracking-wider text-amber-300">Rekening Resmi</p>
-                                <p class="mt-1.5 text-stone-200">{{ $v->bank_name }}</p>
-                                <p class="mt-0.5 font-mono text-base font-extrabold tracking-wide text-white">{{ $v->bank_account }}</p>
-                                <p class="mt-0.5 text-stone-300">a.n. {{ $v->bank_holder ?: $v->name }}</p>
+                        @if($v && (($v->bank_name && $v->bank_account) || $v->dana_number))
+                            <div class="mt-5 space-y-3 rounded-2xl border border-amber-400/30 bg-white/[0.06] p-4 text-xs">
+                                <p class="font-bold uppercase tracking-wider text-amber-300">Pembayaran Resmi</p>
+                                @if($v->bank_name && $v->bank_account)
+                                    <div>
+                                        <p class="text-stone-200">{{ $v->bank_name }}</p>
+                                        <p class="mt-0.5 font-mono text-base font-extrabold tracking-wide text-white">{{ $v->bank_account }}</p>
+                                        <p class="mt-0.5 text-stone-300">a.n. {{ $v->bank_holder ?: $v->name }}</p>
+                                    </div>
+                                @endif
+                                @if($v->dana_number)
+                                    <div @class(['border-t border-white/10 pt-3' => $v->bank_name && $v->bank_account])>
+                                        <p class="font-semibold text-sky-300">DANA (Dompet Digital)</p>
+                                        <p class="mt-0.5 font-mono text-base font-extrabold tracking-wide text-white">{{ $v->dana_number }}</p>
+                                        <p class="mt-0.5 text-stone-300">a.n. {{ $v->dana_holder ?: ($v->bank_holder ?: $v->name) }}</p>
+                                    </div>
+                                @endif
                             </div>
                         @endif
 

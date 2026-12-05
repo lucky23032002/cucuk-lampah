@@ -152,6 +152,13 @@ class Invoice extends BaseModel
         $v = VendorProfile::current();
         $rp = fn ($n) => 'Rp ' . number_format($n, 0, ',', '.');
         $docUrl = URL::signedRoute('invoices.public.document', $this);
+        $payLines = [];
+        if ($v->bank_account) {
+            $payLines[] = "{$v->bank_name} {$v->bank_account} a.n. " . ($v->bank_holder ?: $v->name);
+        }
+        if ($v->dana_number) {
+            $payLines[] = "DANA {$v->dana_number} a.n. " . ($v->dana_holder ?: ($v->bank_holder ?: $v->name));
+        }
         $msg = "Assalamu’alaikum Kak {$this->client_name}\n\n"
             . "Berikut kami kirimkan *Surat Perjanjian Kerja Sama (MOU) & Invoice* dari *{$v->name}*:\n"
             . "- No. Invoice: {$this->number}\n"
@@ -159,7 +166,7 @@ class Invoice extends BaseModel
             . "- Total Tagihan: {$rp($this->total)}\n"
             . "- Sudah Dibayar: {$rp($this->paid)}\n"
             . "- Sisa Pembayaran: {$rp($this->balance)}\n"
-            . ($v->bank_account ? "\nPembayaran ke:\n{$v->bank_name} {$v->bank_account} a.n. {$v->bank_holder}\n" : '')
+            . (count($payLines) ? "\nPembayaran ke:\n" . implode("\n", $payLines) . "\n" : '')
             . "\nSilakan buka tautan berikut untuk melihat & mencetak MOU dan Invoice:\n{$docUrl}\n\n"
             . "Terima kasih atas kepercayaan dan kerja samanya.";
         return 'https://wa.me/' . self::waNumber($this->client_phone) . '?text=' . rawurlencode($msg);

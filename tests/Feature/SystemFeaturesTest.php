@@ -457,4 +457,46 @@ class SystemFeaturesTest extends TestCase
 
         $this->assertStringContainsString(rawurlencode('DANA 081299990000 a.n. Admin Dana'), $invoice->wa_document_url);
     }
+
+    public function test_booking_next_code_does_not_collide_after_deleting_earlier_booking(): void
+    {
+        $admin = $this->adminUser();
+
+        $this->post('/booking', [
+            'client_name' => 'Booking Satu',
+            'client_phone' => '081200001001',
+            'event_date' => now()->addDays(20)->toDateString(),
+            'event_time' => '08:00',
+            'event_location' => 'Lokasi 1',
+            'package_price' => 500000,
+            'payment_choice' => 'booking',
+        ])->assertRedirect();
+
+        $this->post('/booking', [
+            'client_name' => 'Booking Dua',
+            'client_phone' => '081200001002',
+            'event_date' => now()->addDays(21)->toDateString(),
+            'event_time' => '08:00',
+            'event_location' => 'Lokasi 2',
+            'package_price' => 500000,
+            'payment_choice' => 'booking',
+        ])->assertRedirect();
+
+        $first = Booking::where('client_name', 'Booking Satu')->firstOrFail();
+        $this->actingAs($admin)->delete('/invoices/' . $first->invoice_id)->assertRedirect();
+
+        // Buat booking ke-3 setelah booking ke-1 dihapus -> kode harus 003, bukan duplikat 002
+        $this->post('/booking', [
+            'client_name' => 'Booking Tiga',
+            'client_phone' => '081200001003',
+            'event_date' => now()->addDays(22)->toDateString(),
+            'event_time' => '08:00',
+            'event_location' => 'Lokasi 3',
+            'package_price' => 500000,
+            'payment_choice' => 'booking',
+        ])->assertRedirect();
+
+        $third = Booking::where('client_name', 'Booking Tiga')->firstOrFail();
+        $this->assertStringEndsWith('-003', $third->code);
+    }
 }

@@ -83,7 +83,19 @@ class Booking extends BaseModel
 
     public static function nextCode(): string
     {
-        return 'CLB-' . now()->format('ymd') . '-' . str_pad((static::whereDate('created_at', today())->count() + 1), 3, '0', STR_PAD_LEFT);
+        $prefix = 'CLB-' . now()->format('ymd') . '-';
+        $maxSeq = static::where('code', 'like', $prefix . '%')
+            ->pluck('code')
+            ->map(fn ($code) => (int) substr((string) $code, strlen($prefix)))
+            ->max() ?? 0;
+
+        $seq = $maxSeq + 1;
+        do {
+            $code = $prefix . str_pad((string) $seq, 3, '0', STR_PAD_LEFT);
+            $seq++;
+        } while (static::where('code', $code)->exists());
+
+        return $code;
     }
 
     public static function pendingSummary(int $limit = 5): array

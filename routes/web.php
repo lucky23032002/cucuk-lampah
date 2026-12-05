@@ -1,6 +1,6 @@
 <?php
-use App\Http\Controllers\{BookingController, CostumeController, ScheduleController, AccountingController, AuthController, DashboardController, EditorController, FreelanceController, InvoiceController, PackageController, PartnerController, PaymentController, PublicController, ReceiptController, VendorController};
-use App\Http\Middleware\Role;
+use App\Http\Controllers\{ActivityController, BookingController, CostumeController, ScheduleController, AccountingController, AuthController, DashboardController, EditorController, FreelanceController, InvoiceController, PackageController, PartnerController, PaymentController, PublicController, ReceiptController, VendorController};
+use App\Http\Middleware\{Role, TrackUserActivity};
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PublicController::class, 'companyProfile'])->name('home');
@@ -27,7 +27,7 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login']);
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', TrackUserActivity::class])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/jadwal', [ScheduleController::class, 'index'])->name('schedules.index');
@@ -59,6 +59,10 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware(Role::class . ':freelance')->group(function () {
         Route::resource('freelance', FreelanceController::class)->parameters(['freelance' => 'user']);
+    });
+
+    Route::middleware(Role::class . ':activity')->group(function () {
+        Route::get('aktivitas-tim', [ActivityController::class, 'index'])->name('activities.index');
     });
 
     Route::middleware(Role::class . ':editor')->group(function () {

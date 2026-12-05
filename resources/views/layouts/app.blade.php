@@ -20,6 +20,7 @@
         ['Price List', 'packages.index', 'package', 'tag', 'packages*'],
         ['Partner', 'partners.index', 'partner', 'handshake', 'partners*'],
         ['Anggota Tim', 'freelance.index', 'freelance', 'users', 'freelance*'],
+        ['Aktivitas Tim', 'activities.index', 'activity', 'pulse', 'activities*'],
         ['Accounting', 'accounting.index', 'accounting', 'chart', 'accounting*'],
         ['Settings', 'vendor.edit', 'vendor', 'cog', 'vendor*'],
     ];
@@ -34,6 +35,7 @@
         'tag' => '<path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M3 11l8.5 8.5a2 2 0 002.8 0l5.2-5.2a2 2 0 000-2.8L11 3H4a1 1 0 00-1 1v7z"/>',
         'handshake' => '<path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.3-1.9M9 20H4v-2a3 3 0 015.3-1.9m8.4-6.1a3 3 0 11-6 0 3 3 0 016 0zM9 10a3 3 0 11-6 0 3 3 0 016 0zm6 10v-2a4 4 0 00-8 0v2"/>',
         'users' => '<path stroke-linecap="round" stroke-linejoin="round" d="M16 11a3 3 0 100-6 3 3 0 000 6zm-8 0a3 3 0 100-6 3 3 0 000 6zm8 2c2.8 0 5 1.8 5 4v2H11v-2c0-2.2 2.2-4 5-4zm-8 0c-2.8 0-5 1.8-5 4v2h6"/>',
+        'pulse' => '<path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l2.5-6 4 12 2.5-6H21"/>',
         'chart' => '<path stroke-linecap="round" stroke-linejoin="round" d="M4 19h16M7 15V9m5 6V5m5 10v-4"/>',
         'cog' => '<path stroke-linecap="round" stroke-linejoin="round" d="M12 15a3 3 0 100-6 3 3 0 000 6zm7.4-1.5a1.6 1.6 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.6 1.6 0 00-1.8-.3 1.6 1.6 0 00-1 1.5V20a2 2 0 11-4 0v-.2a1.6 1.6 0 00-1-1.5 1.6 1.6 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.6 1.6 0 00.3-1.8 1.6 1.6 0 00-1.5-1H4a2 2 0 110-4h.2a1.6 1.6 0 001.5-1 1.6 1.6 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.6 1.6 0 001.8.3h.1a1.6 1.6 0 001-1.5V4a2 2 0 114 0v.2a1.6 1.6 0 001 1.5 1.6 1.6 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.6 1.6 0 00-.3 1.8v.1a1.6 1.6 0 001.5 1H20a2 2 0 110 4h-.2a1.6 1.6 0 00-1.5 1z"/>',
     ];

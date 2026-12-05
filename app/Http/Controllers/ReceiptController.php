@@ -1,7 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\{Invoice, InvoiceTeam, Payment};
+use App\Models\{ActivityLog, Invoice, InvoiceTeam, Payment};
 use App\Services\Ledger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -120,6 +120,10 @@ class ReceiptController extends Controller
         $member->load(['user', 'invoice']);
         abort_unless($u->isAdmin() || $u->canAccess('receipt') || $member->user_id === $u->id, 403);
         abort_unless($member->paid_at !== null && $member->invoice !== null, 404, 'Honor tim belum dibayarkan.');
+
+        if (!$u->isAdmin()) {
+            ActivityLog::record($u, 'receipt.view', 'Membuka kuitansi honor acara "' . ($member->invoice->client_name ?? '#' . $member->invoice_id) . '"', 'receipts.team.show', null, $member);
+        }
 
         return $this->renderTeamReceipt($member);
     }

@@ -1,7 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\{EditorTask, Invoice, InvoiceTeam};
+use App\Models\{ActivityLog, EditorTask, Invoice, InvoiceTeam};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{DB, Schema, Storage};
 
@@ -58,6 +58,10 @@ class EditorController extends Controller
             return back()->withErrors('Job ini sudah diambil oleh tim konten lain.');
         }
 
+        if ($claimed === 'ok') {
+            ActivityLog::record($u, 'editor.claim', "Mengambil job acara \"{$invoice->client_name}\"", 'editor.claim', null, $task);
+        }
+
         return redirect()->route('editor.index')->with('ok', "Job {$invoice->client_name} ({$invoice->number}) berhasil diambil. Silakan kerjakan sebelum/sesuai jadwal.");
     }
 
@@ -77,6 +81,8 @@ class EditorController extends Controller
         }
 
         $member->delete();
+        ActivityLog::record($u, 'editor.release', 'Melepas job acara "' . ($task->invoice?->client_name ?? '#' . $task->invoice_id) . '"', 'editor.release', null, $task);
+
         return redirect()->route('editor.index', ['tab' => 'available'])->with('ok', 'Job dilepas kembali ke daftar tersedia.');
     }
 
@@ -114,7 +120,24 @@ class EditorController extends Controller
             if ($task->video_file) Storage::disk('public')->delete($task->video_file);
             $data['video_file'] = $r->file('video_file')->store('content/video','public');
         }
+        $oldPhoto = $task->photo_status;
+        $oldVideo = $task->video_status;
         $task->update($data);
+        $task->loadMissing('invoice');
+
+        $eventName = $task->invoice?->client_name ?? '#' . $task->invoice_id;
+        $photoLabel = EditorTask::STATUS[$task->photo_status] ?? $task->photo_status;
+        $videoLabel = EditorTask::STATUS[$task->video_status] ?? $task->video_status;
+
+        if ($task->video_status !== $oldVideo && $task->photo_status === $oldPhoto) {
+            $desc = "Memperbarui status Video acara \"{$eventName}\" menjadi {$videoLabel}";
+        } elseif ($task->photo_status !== $oldPhoto && $task->video_status === $oldVideo) {
+            $desc = "Memperbarui status Foto acara \"{$eventName}\" menjadi {$photoLabel}";
+        } else {
+            $desc = "Memperbarui tugas konten acara \"{$eventName}\" (Foto: {$photoLabel}, Video: {$videoLabel})";
+        }
+        ActivityLog::record($r->user(), 'editor.update', $desc, 'editor.update', null, $task, $r);
+
         return redirect()->route('editor.index')->with('ok', 'Data editor disimpan.');
     }
 

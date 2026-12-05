@@ -12,3 +12,7 @@ Artisan::command('inspire', function () {
 Schedule::command('reminders:send-h1')
     ->dailyAt(WhatsAppService::getAutoReminderTime())
     ->timezone('Asia/Jakarta');
+
+Schedule::command('activity:prune --days=90')
+    ->dailyAt('02:00')
+    ->timezone('Asia/Jakarta');

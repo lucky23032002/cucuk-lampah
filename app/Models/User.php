@@ -9,7 +9,7 @@ class User extends Authenticatable
     use Notifiable;
     protected $fillable = ['name','email','password','role','roles','phone','is_active'];
     protected $hidden = ['password','remember_token'];
-    protected function casts(): array { return ['password'=>'hashed','roles'=>'array','is_active'=>'boolean','email_verified_at'=>'datetime']; }
+    protected function casts(): array { return ['password'=>'hashed','roles'=>'array','is_active'=>'boolean','email_verified_at'=>'datetime','last_login_at'=>'datetime','last_seen_at'=>'datetime']; }
 
     const TEAM_ROLES = [
         'penari' => 'Tim Penari',
@@ -47,4 +47,25 @@ class User extends Authenticatable
         return collect($this->roles)->map(fn($r)=>self::ROLES[$r]??$r)->join(' + ');
     }
     public function assignments() { return $this->hasMany(InvoiceTeam::class); }
+    public function activityLogs() { return $this->hasMany(ActivityLog::class); }
+
+    public function isOnline(int $minutes = 5): bool
+    {
+        return $this->last_seen_at !== null && $this->last_seen_at->greaterThanOrEqualTo(now()->subMinutes($minutes));
+    }
+
+    public function getDeviceLabelAttribute(): string
+    {
+        return ActivityLog::deviceLabel($this->last_user_agent);
+    }
+
+    public function scopeCrew($query)
+    {
+        return $query->whereNotIn('role', ['owner', 'admin']);
+    }
+
+    public function scopeWithRole($query, string $role)
+    {
+        return $query->where(fn ($w) => $w->where('role', $role)->orWhereJsonContains('roles', $role));
+    }
 }

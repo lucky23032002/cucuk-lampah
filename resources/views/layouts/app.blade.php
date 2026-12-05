@@ -98,14 +98,14 @@
 
     <div class="relative flex min-w-0 flex-1 flex-col overflow-x-hidden">
         <img src="{{ asset('images/logo-ij-art.png') }}" alt="" aria-hidden="true" class="pointer-events-none fixed left-1/2 top-1/2 z-0 h-72 w-72 -translate-x-1/2 -translate-y-1/2 select-none rounded-full object-contain opacity-[0.06] sm:h-[26rem] sm:w-[26rem] lg:left-[calc(50%+8rem)]">
-        <header class="sticky top-0 z-20 flex items-center gap-3 border-b border-stone-200/80 bg-kraton-50/85 px-4 py-3.5 backdrop-blur-md lg:px-8">
-            <button @click="open=true" class="rounded-xl border border-stone-200 bg-white p-2 text-stone-700 shadow-sm lg:hidden" aria-label="Menu">
+        <header class="sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b border-stone-200/80 bg-kraton-50/85 px-4 py-3 backdrop-blur-md sm:gap-3 sm:py-3.5 lg:px-8">
+            <button @click="open=true" class="shrink-0 rounded-xl border border-stone-200 bg-white p-2 text-stone-700 shadow-sm lg:hidden" aria-label="Menu">
                 <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
             </button>
-            <div class="min-w-0">
-                <h1 class="truncate text-lg font-extrabold tracking-tight text-stone-900 sm:text-xl">@yield('title', 'Dashboard')</h1>
+            <div class="min-w-0 flex-1">
+                <h1 class="truncate text-base font-extrabold tracking-tight text-stone-900 sm:text-xl">@yield('title', 'Dashboard')</h1>
             </div>
-            <div class="ml-auto flex items-center gap-2.5">
+            <div class="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2.5">
                 @if($u->canAccess('booking'))
                     <div class="relative" x-data="{ notifOpen: false }" @click.outside="notifOpen = false">
                         <button type="button" @click="notifOpen = !notifOpen" class="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-700 shadow-sm transition hover:border-amber-300 hover:text-amber-700" aria-label="Notifikasi Booking Masuk">

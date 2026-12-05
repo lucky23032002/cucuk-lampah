@@ -177,7 +177,7 @@
             @endif
 
             <div class="animate-hero-up animate-hero-delay-3 mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                <a href="{{ $bookingWaUrl ?: route('booking.create') }}" @if($bookingWaUrl) target="_blank" rel="noopener noreferrer" @endif class="btn btn-gold btn-shimmer w-full rounded-full px-7 py-3.5 text-sm font-bold shadow-xl shadow-amber-950/50 sm:w-auto">
+                <a href="{{ route('booking.create') }}" class="btn btn-gold btn-shimmer w-full rounded-full px-7 py-3.5 text-sm font-bold shadow-xl shadow-amber-950/50 sm:w-auto">
                     Booking Jadwal Sekarang →
                 </a>
                 <a href="#visi-misi" class="inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/20 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white backdrop-blur-sm transition duration-200 hover:-translate-y-0.5 hover:border-amber-400/40 hover:bg-white/10 sm:w-auto">

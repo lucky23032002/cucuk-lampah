@@ -42,7 +42,7 @@
         </dl>
 
         <div class="mt-6 grid gap-3 rounded-2xl bg-kraton-50 p-4 sm:grid-cols-3">
-            <div><p class="label">Jumlah Penari</p><p class="mt-1 text-lg font-extrabold text-stone-900">{{ $booking->dancer_count }}</p></div>
+            <div><p class="label">Jumlah Tokoh</p><p class="mt-1 text-lg font-extrabold text-stone-900">{{ $booking->tokoh_lakon ? count(\App\Models\Booking::parseTokohList($booking->tokoh_lakon)) : $booking->dancer_count }}</p></div>
             <div><p class="label">Total Paket</p><p class="mt-1 text-lg font-extrabold text-stone-900 tabular-nums">@rp($booking->total)</p></div>
             <div><p class="label">{{ $booking->status === 'diterima' ? 'Sudah Dibayar' : 'Klaim Pembayaran Client' }}</p><p class="mt-1 text-lg font-extrabold {{ $booking->payment_status === 'lunas' ? 'text-emerald-700' : 'text-amber-700' }} tabular-nums">@rp($booking->status === 'diterima' ? ($booking->invoice?->paid ?? ($booking->payment_status === 'booking' ? 0 : $booking->transfer_amount)) : ($booking->payment_choice === 'booking' ? 0 : $booking->transfer_amount))</p></div>
         </div>

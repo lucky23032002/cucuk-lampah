@@ -65,8 +65,10 @@ class BookingController extends Controller
 
         DB::transaction(function () use ($d, $package, $total, $dpAmount, $proofPath, &$code) {
             $code = Booking::nextCode();
-            $dancerCount = max(1, (int) ceil($total / 500000));
-            $eventDescription = ($d['tokoh_lakon'] ?? null) ?: ($package?->name ?: 'Penyewaan Penari');
+            $tokohList = Booking::parseTokohList($d['tokoh_lakon'] ?? null);
+            $tokohSummary = Booking::formatTokohSummary($d['tokoh_lakon'] ?? null);
+            $dancerCount = max(1, count($tokohList));
+            $eventDescription = $tokohSummary ?: ($package?->name ?: 'Pertunjukan Tari / Cucuk Lampah');
             $invoice = Invoice::create([
                 'number' => Invoice::nextNumber(),
                 'invoice_date' => today(),
@@ -82,9 +84,8 @@ class BookingController extends Controller
                 'notes' => trim(($d['notes'] ?? '') . "\nDibuat otomatis dari booking " . $code),
                 'created_by' => null,
             ]);
-            $itemTitle = $package ? $package->name : ('Paket penari - ' . $dancerCount . ' penari');
             $invoice->items()->create([
-                'description' => $itemTitle . (!empty($d['tokoh_lakon']) ? ' · ' . $d['tokoh_lakon'] : ''),
+                'description' => $tokohSummary ?: ($package?->name ?: 'Pertunjukan Tari / Cucuk Lampah'),
                 'qty' => 1,
                 'price' => $total,
             ]);

@@ -44,6 +44,43 @@ class Booking extends BaseModel
     {
         return ['menunggu_verifikasi' => 'bg-amber-100 text-amber-800', 'diterima' => 'bg-emerald-100 text-emerald-800', 'ditolak' => 'bg-red-100 text-red-700'][$this->status] ?? 'bg-stone-100 text-stone-700';
     }
+    public static function parseTokohList(?string $raw): array
+    {
+        $raw = trim((string) $raw);
+        if ($raw === '') {
+            return [];
+        }
+
+        $parts = preg_split('/\s*(?:,|\+|&|\bdan\b)\s*/iu', $raw, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return collect($parts)
+            ->map(fn ($item) => trim((string) $item))
+            ->filter(fn ($item) => $item !== '')
+            ->unique(fn ($item) => mb_strtolower($item))
+            ->values()
+            ->all();
+    }
+
+    public static function formatTokohSummary(?string $raw): ?string
+    {
+        $list = static::parseTokohList($raw);
+        $count = count($list);
+        if ($count === 0) {
+            return null;
+        }
+
+        if ($count === 1) {
+            $names = $list[0];
+        } elseif ($count === 2) {
+            $names = $list[0] . ' dan ' . $list[1];
+        } else {
+            $last = array_pop($list);
+            $names = implode(', ', $list) . ' dan ' . $last;
+        }
+
+        return "{$count} tokoh - {$names}";
+    }
+
     public static function nextCode(): string
     {
         return 'CLB-' . now()->format('ymd') . '-' . str_pad((static::whereDate('created_at', today())->count() + 1), 3, '0', STR_PAD_LEFT);

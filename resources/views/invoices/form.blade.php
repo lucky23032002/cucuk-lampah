@@ -87,7 +87,7 @@
                     @foreach($quickLakons as $lakonName)
                         <button type="button"
                             @click="selectLakon(@js($lakonName))"
-                            :class="tokohLakon.toLowerCase() === @js(strtolower($lakonName)) ? 'border-amber-500 bg-amber-100 text-amber-900' : 'border-stone-200 bg-stone-50 text-stone-600 hover:border-amber-400 hover:bg-amber-50 hover:text-amber-800'"
+                            :class="hasLakon(@js($lakonName)) ? 'border-amber-500 bg-amber-100 text-amber-900' : 'border-stone-200 bg-stone-50 text-stone-600 hover:border-amber-400 hover:bg-amber-50 hover:text-amber-800'"
                             class="rounded-full border px-3 py-1 text-[11px] font-semibold transition">
                             {{ $lakonName }}
                         </button>
@@ -423,8 +423,26 @@ function invoiceForm(init) {
         rp(n) {
             return 'Rp ' + new Intl.NumberFormat('id-ID').format(Number(n) || 0);
         },
+        parseLakonList() {
+            return String(this.tokohLakon || '')
+                .split(/\s*(?:,|\+|&|\bdan\b)\s*/i)
+                .map(s => s.trim())
+                .filter(Boolean);
+        },
+        hasLakon(name) {
+            const target = String(name || '').trim().toLowerCase();
+            return this.parseLakonList().some(s => s.toLowerCase() === target);
+        },
         selectLakon(name) {
-            this.tokohLakon = name;
+            const list = this.parseLakonList();
+            const target = String(name || '').trim().toLowerCase();
+            const idx = list.findIndex(s => s.toLowerCase() === target);
+            if (idx >= 0) {
+                list.splice(idx, 1);
+            } else {
+                list.push(name);
+            }
+            this.tokohLakon = list.join(', ');
         },
         onPartnerChange() {
             if (!this.partnerId) {

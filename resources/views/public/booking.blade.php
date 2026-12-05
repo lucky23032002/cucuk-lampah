@@ -163,16 +163,17 @@
                     <div class="grid gap-4 sm:grid-cols-2">
                         <div>
                             <label class="label" for="tokoh_lakon">Tokoh / lakon</label>
-                            <input id="tokoh_lakon" name="tokoh_lakon" value="{{ old('tokoh_lakon', request('lakon')) }}" placeholder="Anoman, Gatotkaca, Rama Sinta..." maxlength="255" class="input">
+                            <input id="tokoh_lakon" name="tokoh_lakon" value="{{ old('tokoh_lakon', request('lakon')) }}" placeholder="Contoh: Gatotkaca, Anoman, Rama..." maxlength="255" class="input">
                             @if(isset($costumes) && $costumes->isNotEmpty())
-                                <div class="mt-2 flex flex-wrap gap-1.5">
+                                <div id="tokohChips" class="mt-2 flex flex-wrap gap-1.5">
                                     @foreach($costumes as $c)
-                                        <button type="button" onclick="document.getElementById('tokoh_lakon').value='{{ addslashes($c->name) }}'" class="rounded-full border border-stone-200 bg-stone-50 px-2.5 py-0.5 text-[11px] font-semibold text-stone-600 transition hover:border-amber-400 hover:bg-amber-50 hover:text-amber-800">
+                                        <button type="button" data-tokoh="{{ $c->name }}" onclick="toggleTokohChip(this)" class="rounded-full border border-stone-200 bg-stone-50 px-2.5 py-0.5 text-[11px] font-semibold text-stone-600 transition hover:border-amber-400 hover:bg-amber-50 hover:text-amber-800">
                                             {{ $c->name }}
                                         </button>
                                     @endforeach
                                 </div>
                             @endif
+                            <p id="tokohPreview" class="mt-1.5 hidden text-[11px] font-semibold text-amber-800"></p>
                         </div>
                         <div>
                             <label class="label" for="team_vendor">Tim / vendor</label>
@@ -326,6 +327,66 @@
         document.getElementById('totalPreview').textContent = rupiah(total);
         document.getElementById('dpPreview').textContent = rupiah(paidVal);
         document.getElementById('balancePreview').textContent = rupiah(balance);
+    }
+
+    const tokohInput = document.getElementById('tokoh_lakon');
+    const tokohPreview = document.getElementById('tokohPreview');
+
+    function parseTokohInput(val) {
+        const parts = String(val || '').split(/\s*(?:,|\+|&|\bdan\b)\s*/i).map(s => s.trim()).filter(Boolean);
+        const seen = new Set();
+        return parts.filter(item => {
+            const key = item.toLowerCase();
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+    }
+
+    function syncTokohUi() {
+        if (!tokohInput) return;
+        const list = parseTokohInput(tokohInput.value);
+        const lowerSet = new Set(list.map(s => s.toLowerCase()));
+
+        document.querySelectorAll('#tokohChips [data-tokoh]').forEach(btn => {
+            const active = lowerSet.has(String(btn.dataset.tokoh || '').trim().toLowerCase());
+            btn.className = 'rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ' + (active
+                ? 'border-amber-500 bg-amber-100 text-amber-900'
+                : 'border-stone-200 bg-stone-50 text-stone-600 hover:border-amber-400 hover:bg-amber-50 hover:text-amber-800');
+        });
+
+        if (tokohPreview) {
+            if (list.length === 0) {
+                tokohPreview.classList.add('hidden');
+                tokohPreview.textContent = '';
+            } else {
+                const names = list.length === 1
+                    ? list[0]
+                    : (list.length === 2 ? `${list[0]} dan ${list[1]}` : `${list.slice(0, -1).join(', ')} dan ${list[list.length - 1]}`);
+                tokohPreview.textContent = `Di invoice: ${list.length} tokoh - ${names}`;
+                tokohPreview.classList.remove('hidden');
+            }
+        }
+    }
+
+    window.toggleTokohChip = function (btn) {
+        if (!tokohInput) return;
+        const name = String(btn.dataset.tokoh || '').trim();
+        if (!name) return;
+        const list = parseTokohInput(tokohInput.value);
+        const idx = list.findIndex(s => s.toLowerCase() === name.toLowerCase());
+        if (idx >= 0) {
+            list.splice(idx, 1);
+        } else {
+            list.push(name);
+        }
+        tokohInput.value = list.join(', ');
+        syncTokohUi();
+    };
+
+    if (tokohInput) {
+        tokohInput.addEventListener('input', syncTokohUi);
+        syncTokohUi();
     }
 
     price.addEventListener('input', () => { packageIdInput.value = ''; updatePreview(); });

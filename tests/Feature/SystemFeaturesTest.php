@@ -246,4 +246,52 @@ class SystemFeaturesTest extends TestCase
             ->assertOk()
             ->assertSee('@raka_dinda');
     }
+
+    public function test_booking_invoice_item_uses_tokoh_count_and_names_instead_of_dancer_pricelist(): void
+    {
+        $this->post('/booking', [
+            'client_name' => 'Acara Satu Tokoh',
+            'client_phone' => '081211110001',
+            'event_date' => now()->addDays(11)->toDateString(),
+            'event_time' => '09:00',
+            'event_location' => 'Pendopo 1',
+            'tokoh_lakon' => 'Gatotkaca',
+            'package_price' => 600000,
+            'payment_choice' => 'booking',
+        ])->assertRedirect();
+
+        $one = Booking::where('client_name', 'Acara Satu Tokoh')->firstOrFail();
+        $this->assertSame(1, $one->dancer_count);
+        $this->assertSame('1 tokoh - Gatotkaca', $one->invoice->items()->first()->description);
+
+        $this->post('/booking', [
+            'client_name' => 'Acara Dua Tokoh',
+            'client_phone' => '081211110002',
+            'event_date' => now()->addDays(12)->toDateString(),
+            'event_time' => '10:00',
+            'event_location' => 'Pendopo 2',
+            'tokoh_lakon' => 'Gatotkaca, Anoman',
+            'package_price' => 1200000,
+            'payment_choice' => 'booking',
+        ])->assertRedirect();
+
+        $two = Booking::where('client_name', 'Acara Dua Tokoh')->firstOrFail();
+        $this->assertSame(2, $two->dancer_count);
+        $this->assertSame('2 tokoh - Gatotkaca dan Anoman', $two->invoice->items()->first()->description);
+
+        $this->post('/booking', [
+            'client_name' => 'Acara Tiga Tokoh',
+            'client_phone' => '081211110003',
+            'event_date' => now()->addDays(13)->toDateString(),
+            'event_time' => '11:00',
+            'event_location' => 'Pendopo 3',
+            'tokoh_lakon' => 'Gatotkaca, Anoman, Rama',
+            'package_price' => 1800000,
+            'payment_choice' => 'booking',
+        ])->assertRedirect();
+
+        $three = Booking::where('client_name', 'Acara Tiga Tokoh')->firstOrFail();
+        $this->assertSame(3, $three->dancer_count);
+        $this->assertSame('3 tokoh - Gatotkaca, Anoman dan Rama', $three->invoice->items()->first()->description);
+    }
 }

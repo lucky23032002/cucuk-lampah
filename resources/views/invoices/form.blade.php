@@ -233,34 +233,59 @@
             </section>
         @endunless
 
-        {{-- 04: Tim Bertugas, Catatan & MOU --}}
+        {{-- 04: Tim Penari Bertugas, Catatan & MOU --}}
         <section class="card overflow-hidden border-t-4 border-t-stone-700 p-6">
             <div class="mb-5 flex items-center justify-between gap-3.5 border-b border-stone-100 pb-4">
                 <div class="flex items-center gap-3.5">
                     <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-800 text-xs font-extrabold text-white shadow-sm">{{ $invoice->exists ? '03' : '04' }}</span>
                     <div>
-                        <h2 class="text-base font-extrabold text-stone-900">Tim Bertugas, Catatan &amp; MOU</h2>
-                        <p class="text-xs text-stone-500">Tugaskan penari / tim konten serta catatan invoice &amp; pasal MOU default.</p>
+                        <h2 class="text-base font-extrabold text-stone-900">Tim Penari Bertugas, Catatan &amp; MOU</h2>
+                        <p class="text-xs text-stone-500">Penugasan dari admin khusus untuk <b>Tim Penari</b> (Tim Konten mengambil job sendiri dari menu Editor Konten).</p>
                     </div>
                 </div>
-                <button type="button" @click="team.push({user_id:'', fee:0})" class="btn btn-ghost btn-sm">+ Tambah anggota</button>
+                <button type="button" @click="team.push({user_id:'', fee:0})" class="btn btn-ghost btn-sm">+ Tambah penari</button>
             </div>
 
             <div class="mb-5">
-                <p x-show="!team.length" class="text-xs text-stone-400">Belum ada tim. Klik "+ Tambah anggota" untuk menugaskan penari, dokumentasi, atau editor.</p>
+                <p x-show="!team.length" class="text-xs text-stone-400">Belum ada penari ditugaskan. Klik "+ Tambah penari" untuk memasukkan jadwal penari.</p>
                 <div class="space-y-2">
                     <template x-for="(m, i) in team" :key="i">
                         <div class="grid grid-cols-12 items-center gap-2">
                             <select :name="`team[${i}][user_id]`" x-model="m.user_id" class="input mt-0 col-span-12 sm:col-span-7" required>
-                                <option value="">Pilih anggota…</option>
+                                <option value="">Pilih penari…</option>
                                 @foreach($staff as $s)<option value="{{ $s->id }}">{{ $s->name }} — {{ $s->role_label }}</option>@endforeach
                             </select>
                             <input :name="`team[${i}][fee]`" type="hidden" :value="Number(m.fee) || 0">
                             <input type="text" inputmode="numeric" x-rupiah="m.fee" placeholder="Honor (Rp)" class="input mt-0 col-span-10 sm:col-span-4 font-bold">
-                            <button type="button" @click="team.splice(i, 1)" class="col-span-2 rounded-lg py-2 text-center text-red-500 transition hover:bg-red-50 sm:col-span-1" title="Hapus anggota">✕</button>
+                            <button type="button" @click="team.splice(i, 1)" class="col-span-2 rounded-lg py-2 text-center text-red-500 transition hover:bg-red-50 sm:col-span-1" title="Hapus penari">✕</button>
                         </div>
                     </template>
                 </div>
+
+                @if(isset($kontenTeam) && $kontenTeam->isNotEmpty())
+                    <div class="mt-4 rounded-xl border border-stone-200 bg-kraton-50/70 p-3.5">
+                        <p class="mb-2 text-[11px] font-bold uppercase tracking-wider text-stone-600">Tim Konten (Mengambil Job dari Editor Konten)</p>
+                        <div class="space-y-2">
+                            @foreach($kontenTeam as $km)
+                                <div class="grid grid-cols-12 items-center gap-2 text-sm" x-data="{ fee: {{ (int) old('konten_fees.' . $km->id, $km->fee) }} }">
+                                    <div class="col-span-12 font-semibold text-stone-800 sm:col-span-7">
+                                        {{ $km->user?->name ?? '-' }}
+                                        <span class="ml-1 badge bg-sky-100 text-sky-800">{{ $km->role_label }}</span>
+                                        @if($km->paid_at)<span class="ml-1 text-xs font-semibold text-emerald-700">· Dibayar @tgl($km->paid_at)</span>@endif
+                                    </div>
+                                    <div class="col-span-12 sm:col-span-5">
+                                        @if($km->paid_at)
+                                            <p class="text-right text-xs font-bold text-stone-600 tabular-nums">Honor: @rp($km->fee) (terkunci)</p>
+                                        @else
+                                            <input type="hidden" name="konten_fees[{{ $km->id }}]" :value="Number(fee) || 0">
+                                            <input type="text" inputmode="numeric" x-rupiah="fee" placeholder="Honor Tim Konten (Rp)" class="input mt-0 font-bold">
+                                        @endif
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
             </div>
 
             <div class="space-y-4 border-t border-stone-100 pt-4">

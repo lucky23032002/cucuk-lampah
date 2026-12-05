@@ -14,7 +14,7 @@ class EditorController extends Controller
         $tab = (string) $r->input('tab', 'mine');
 
         $tasks = EditorTask::with(['invoice.team.user', 'invoice.package', 'invoice.booking'])
-            ->when(!$isManager, fn ($q) => $q->whereHas('invoice.team', fn ($t) => $t->where('user_id', $u->id)))
+            ->when(!$isManager, fn ($q) => $q->whereHas('invoice.team', fn ($t) => $t->where('user_id', $u->id)->where('role', 'konten')))
             ->when($r->status === 'open', fn ($q) => $q->where(fn ($w) => $w->where('photo_status', '!=', 'selesai')->orWhere('video_status', '!=', 'selesai')))
             ->when($r->status === 'done', fn ($q) => $q->where('photo_status', 'selesai')->where('video_status', 'selesai'))
             ->when($r->q, fn ($q, $s) => $q->whereHas('invoice', fn ($i) => $i->where('client_name', 'like', "%$s%")->orWhere('number', 'like', "%$s%")))
@@ -144,6 +144,6 @@ class EditorController extends Controller
     private function authorizeTask(EditorTask $task): void
     {
         $u = auth()->user();
-        abort_unless($u->isAdmin() || $u->role === 'accounting' || $task->invoice->team()->where('user_id', $u->id)->exists(), 403);
+        abort_unless($u->isAdmin() || $u->role === 'accounting' || $task->invoice->team()->where('user_id', $u->id)->where('role', 'konten')->exists(), 403);
     }
 }

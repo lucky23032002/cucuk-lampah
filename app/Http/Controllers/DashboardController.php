@@ -145,8 +145,10 @@ class DashboardController extends Controller
             ];
         }
         if ($u->isEditor()) {
-            $data['editorPending'] = EditorTask::with('invoice')->whereHas('invoice.team', fn ($q) => $q->where('user_id', $u->id))
-                ->where(fn ($q) => $q->where('photo_status', '!=', 'selesai')->orWhere('video_status', '!=', 'selesai'))->get();
+            $data['editorPending'] = EditorTask::with('invoice')
+                ->whereHas('invoice.team', fn ($q) => $q->where('user_id', $u->id)->where('role', 'konten'))
+                ->where(fn ($q) => $q->where('photo_status', '!=', 'selesai')->orWhere('video_status', '!=', 'selesai'))
+                ->get();
             $data['availableEditorTasksCount'] = EditorTask::availableForClaim()->count();
         }
         return view('dashboard', $data);

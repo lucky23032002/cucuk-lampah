@@ -350,4 +350,71 @@ class SystemFeaturesTest extends TestCase
             ->assertSee('Sudah Dibayar')
             ->assertSee($member->receipt_number);
     }
+
+    public function test_admin_invoice_assignment_only_adds_penari_and_excludes_penari_tasks_from_editor_sections(): void
+    {
+        $admin = $this->adminUser();
+        $dualUser = User::create([
+            'name' => 'Rina Penari Konten',
+            'email' => 'rina@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'penari',
+            'roles' => ['penari', 'konten'],
+            'is_active' => true,
+        ]);
+        $kontenOnly = User::create([
+            'name' => 'Budi Kreator Saja',
+            'email' => 'budi.kreator@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'konten',
+            'roles' => ['konten'],
+            'is_active' => true,
+        ]);
+
+        // Dropdown penugasan di form invoice hanya berisi Tim Penari, tidak termasuk Tim Konten saja
+        $this->actingAs($admin)->get('/invoices/create')
+            ->assertOk()
+            ->assertSee('Rina Penari Konten')
+            ->assertDontSee('Budi Kreator Saja');
+
+        // Admin menugaskan melalui invoice -> tersimpan sebagai role penari saja (tanpa konten kreator)
+        $this->actingAs($admin)->post('/invoices', [
+            'invoice_date' => today()->toDateString(),
+            'client_name' => 'Acara Khusus Penari',
+            'client_phone' => '081255556666',
+            'event_date' => now()->addDays(9)->toDateString(),
+            'event_time' => '09:00',
+            'event_location' => 'Pendopo',
+            'items' => [['description' => '1 tokoh - Gatotkaca', 'qty' => 1, 'price' => 600000]],
+            'team' => [
+                ['user_id' => $dualUser->id, 'fee' => 300000],
+                ['user_id' => $kontenOnly->id, 'fee' => 250000],
+            ],
+        ])->assertRedirect();
+
+        $invoice = Invoice::where('client_name', 'Acara Khusus Penari')->firstOrFail();
+        $this->assertDatabaseHas('invoice_team', [
+            'invoice_id' => $invoice->id,
+            'user_id' => $dualUser->id,
+            'role' => 'penari',
+        ]);
+        $this->assertDatabaseMissing('invoice_team', [
+            'invoice_id' => $invoice->id,
+            'role' => 'konten',
+        ]);
+
+        // Pada dashboard & editor konten milik Rina, penugasan sebagai penari TIDAK masuk ke Editan Belum Selesai / Editor Konten
+        $this->actingAs($dualUser)->get('/dashboard')
+            ->assertOk()
+            ->assertSee('Tugas Saya')
+            ->assertSee('Acara Khusus Penari')
+            ->assertSee('Semua editan beres');
+
+        $this->actingAs($dualUser)->get('/editor')
+            ->assertOk()
+            ->assertDontSee('Acara Khusus Penari');
+
+        $task = EditorTask::where('invoice_id', $invoice->id)->firstOrFail();
+        $this->actingAs($dualUser)->get('/editor/' . $task->id . '/edit')->assertForbidden();
+    }
 }

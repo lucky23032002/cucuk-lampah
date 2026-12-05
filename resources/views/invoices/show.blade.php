@@ -2,7 +2,6 @@
 @section('title', $invoice->number)
 @section('actions')
     <a href="{{ route('invoices.index') }}" class="btn btn-ghost btn-sm">← Daftar</a>
-    @if(auth()->user()->isAdmin())<a href="{{ route('invoices.edit', $invoice) }}" class="btn btn-ghost btn-sm">Edit</a>@endif
 @endsection
 @section('content')
 <div class="mb-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
@@ -12,10 +11,13 @@
         <a href="{{ $invoice->wa_url }}" target="_blank" class="btn btn-sm w-full bg-emerald-600 hover:bg-emerald-700 sm:w-auto">💬 Reminder WhatsApp</a>
     @endif
     @if(auth()->user()->isAdmin())
-        <form method="POST" action="{{ route('invoices.destroy', $invoice) }}" onsubmit="return confirm('Hapus invoice, seluruh pembayaran, dan jurnalnya?')" class="w-full sm:ml-auto sm:w-auto">
-            @csrf @method('DELETE')
-            <button class="btn btn-danger btn-sm w-full sm:w-auto">Hapus</button>
-        </form>
+        <div class="flex w-full flex-col gap-2 sm:ml-auto sm:w-auto sm:flex-row sm:items-center">
+            <a href="{{ route('invoices.edit', $invoice) }}" class="btn btn-sm w-full bg-yellow-400 text-stone-950 hover:bg-yellow-500 sm:w-auto">✏️ Edit</a>
+            <form method="POST" action="{{ route('invoices.destroy', $invoice) }}" onsubmit="return confirm('Hapus invoice, seluruh pembayaran, dan jurnalnya?')" class="w-full sm:w-auto">
+                @csrf @method('DELETE')
+                <button class="btn btn-danger btn-sm w-full sm:w-auto">Hapus</button>
+            </form>
+        </div>
     @endif
 </div>
 

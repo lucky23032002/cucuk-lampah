@@ -147,7 +147,8 @@ class InvoiceController extends Controller
         }
 
         $items = old('items', array_values($rawItems));
-        $team = old('team', $invoice->exists ? $invoice->team->map(fn ($m) => ['user_id' => (string) $m->user_id, 'fee' => $m->fee])->all() : []);
+        $team = old('team', $invoice->exists ? $invoice->team->where('role', '!=', 'konten')->map(fn ($m) => ['user_id' => (string) $m->user_id, 'fee' => $m->fee])->values()->all() : []);
+        $kontenTeam = $invoice->exists ? $invoice->team()->with('user')->where('role', 'konten')->get() : collect();
         $defaultBookingCode = old('booking_code', $invoice->exists ? ($invoice->booking?->code ?? '') : Booking::nextCode());
         $defaultNotes = old('notes', $invoice->exists
             ? $invoice->notes
@@ -193,7 +194,14 @@ class InvoiceController extends Controller
             'defaultMou' => Invoice::defaultMou(),
             'costumes' => Costume::where('is_published', true)->orderBy('sort')->orderBy('id')->get(),
             'partners' => $partners,
-            'staff' => User::where('is_active', true)->orderBy('role')->orderBy('name')->get(),
+            'kontenTeam' => $kontenTeam,
+            'staff' => User::where('is_active', true)
+                ->whereNotIn('role', ['owner', 'admin'])
+                ->where(fn ($q) => $q->where('role', 'penari')->orWhereJsonContains('roles', 'penari'))
+                ->orderBy('name')
+                ->get()
+                ->reject(fn (User $u) => $u->isAdmin())
+                ->values(),
         ]);
     }
 
@@ -209,6 +217,7 @@ class InvoiceController extends Controller
             'items' => 'required|array|min:1', 'items.*.description' => 'required|string|max:255',
             'items.*.qty' => 'required|integer|min:1', 'items.*.price' => 'required|integer|min:0',
             'team' => 'nullable|array', 'team.*.user_id' => 'required|exists:users,id', 'team.*.fee' => 'nullable|integer|min:0',
+            'konten_fees' => 'nullable|array', 'konten_fees.*' => 'nullable|integer|min:0',
             'payment_choice' => 'nullable|in:belum,dp,lunas',
             'dp_amount' => 'nullable|integer|min:0',
             'payment_method' => 'nullable|in:tunai,transfer',
@@ -256,7 +265,7 @@ class InvoiceController extends Controller
         }
 
         $tokohLakon = trim((string) ($d['tokoh_lakon'] ?? ''));
-        $attrs = array_merge(Arr::except($d, ['items', 'team', 'tokoh_lakon', 'booking_code', 'partner_client_fee', 'payment_choice', 'dp_amount', 'payment_method', 'proof']), [
+        $attrs = array_merge(Arr::except($d, ['items', 'team', 'konten_fees', 'tokoh_lakon', 'booking_code', 'partner_client_fee', 'payment_choice', 'dp_amount', 'payment_method', 'proof']), [
             'event_type' => $tokohLakon !== '' ? $tokohLakon : ($invoice?->event_type ?: 'penari'),
             'notes' => $notes !== '' ? $notes : null,
             'subtotal' => $subtotal, 'discount' => $discount, 'total' => $total,
@@ -280,14 +289,30 @@ class InvoiceController extends Controller
             }
             foreach ($itemsToSave as $i) $invoice->items()->create($i);
 
-            $locked = $invoice->team()->whereNotNull('paid_at')->pluck('user_id')->all();
-            $invoice->team()->whereNull('paid_at')->delete();
+            $locked = $invoice->team()
+                ->whereNotNull('paid_at')
+                ->where('role', '!=', 'konten')
+                ->pluck('user_id')
+                ->all();
+            $invoice->team()
+                ->whereNull('paid_at')
+                ->where('role', '!=', 'konten')
+                ->delete();
             $users = User::whereIn('id', collect($d['team'] ?? [])->pluck('user_id'))->get()->keyBy('id');
             $seen = $locked;
             foreach ($d['team'] ?? [] as $m) {
                 if (in_array($m['user_id'], $seen) || !isset($users[$m['user_id']])) continue;
+                $user = $users[$m['user_id']];
+                if (!$user->hasRole('penari') || $user->isAdmin()) continue;
                 $seen[] = $m['user_id'];
-                $invoice->team()->create(['user_id' => $m['user_id'], 'role' => $users[$m['user_id']]->role, 'fee' => (int) ($m['fee'] ?? 0)]);
+                $invoice->team()->create(['user_id' => $m['user_id'], 'role' => 'penari', 'fee' => (int) ($m['fee'] ?? 0)]);
+            }
+            foreach ($d['konten_fees'] ?? [] as $memberId => $fee) {
+                $invoice->team()
+                    ->whereKey($memberId)
+                    ->where('role', 'konten')
+                    ->whereNull('paid_at')
+                    ->update(['fee' => max(0, (int) $fee)]);
             }
 
             if ($isNew && $payAmount > 0) {

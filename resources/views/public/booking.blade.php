@@ -180,7 +180,7 @@
                         </div>
                         <div>
                             <label class="label" for="packagePrice">Paket / harga (Rp) <span class="text-red-500">*</span></label>
-                            <input id="packagePrice" name="package_price" value="{{ old('package_price', request('price', 0)) }}" required type="number" min="0" step="1000" class="input font-bold">
+                            <input id="packagePrice" name="package_price" value="{{ old('package_price', request('price', 0)) }}" required type="text" inputmode="numeric" data-rupiah data-zero-on-blur="1" placeholder="Contoh: 1.000.000" class="input font-bold">
                         </div>
                         <div>
                             <label class="label" for="paymentChoice">Status Pembayaran <span class="text-red-500">*</span></label>
@@ -192,7 +192,7 @@
                         </div>
                         <div id="dpField" class="sm:col-span-2">
                             <label class="label" for="dpAmount">Nominal DP / Dibayar (Rp)</label>
-                            <input id="dpAmount" name="dp_amount" value="{{ old('dp_amount', 0) }}" type="number" min="0" step="1000" class="input font-bold">
+                            <input id="dpAmount" name="dp_amount" value="{{ old('dp_amount', 0) }}" type="text" inputmode="numeric" data-rupiah data-zero-on-blur="1" placeholder="Contoh: 500.000" class="input font-bold">
                             <p id="dpHint" class="mt-1.5 text-xs text-stone-500"></p>
                         </div>
                         <div id="proofField" class="hidden sm:col-span-2">
@@ -268,6 +268,7 @@
     const conflictAlert = document.getElementById('conflictAlert');
     const bookedSlots = @json($bookedSlots ?? []);
     const rupiah = value => new Intl.NumberFormat('id-ID', {style:'currency', currency:'IDR', maximumFractionDigits:0}).format(Number(value || 0));
+    const parseNum = value => Number(String(value || '').replace(/\D/g, '')) || 0;
 
     function normTime(t) {
         return String(t || '').trim().replace(/\./g, ':').toLowerCase();
@@ -291,13 +292,14 @@
     }
 
     function updatePreview() {
-        const total = Number(price.value || 0);
+        const total = parseNum(price.value);
         if (choice.value === 'booking') {
             dp.value = 0;
             dpField.classList.add('hidden');
             proofField.classList.add('hidden');
             dp.readOnly = true;
             dpHint.textContent = '';
+            dp.dispatchEvent(new Event('rupiah:sync'));
         } else if (choice.value === 'lunas') {
             dp.value = total;
             dpField.classList.remove('hidden');
@@ -306,6 +308,7 @@
             dp.classList.add('bg-emerald-50', 'text-emerald-900', 'border-emerald-200');
             dp.classList.remove('bg-white', 'text-stone-900');
             dpHint.textContent = 'Nominal otomatis mengikuti total harga paket (Lunas).';
+            dp.dispatchEvent(new Event('rupiah:sync'));
         } else {
             dpField.classList.remove('hidden');
             proofField.classList.remove('hidden');
@@ -315,7 +318,7 @@
             dpHint.textContent = 'Masukkan nominal DP (lebih dari Rp 0 dan kurang dari total harga).';
         }
 
-        const paidVal = choice.value === 'booking' ? 0 : Number(dp.value || 0);
+        const paidVal = choice.value === 'booking' ? 0 : parseNum(dp.value);
         const balance = Math.max(total - paidVal, 0);
 
         badge.textContent = choice.value === 'lunas' ? 'LUNAS' : (choice.value === 'dp' ? 'DP / BELUM LUNAS' : 'BOOKING');

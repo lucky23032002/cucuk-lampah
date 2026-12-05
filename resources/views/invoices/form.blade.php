@@ -108,7 +108,8 @@
                 </div>
                 <div>
                     <label class="label" for="partner_client_fee">Harga Jasa Partner ke Client (Rp)</label>
-                    <input id="partner_client_fee" name="partner_client_fee" type="number" min="0" step="1000" x-model.number="partnerClientFee" :disabled="!partnerId" placeholder="Contoh: 600000" class="input font-bold disabled:bg-stone-100 disabled:text-stone-400">
+                    <input type="hidden" name="partner_client_fee" :value="Number(partnerClientFee) || 0" :disabled="!partnerId">
+                    <input id="partner_client_fee" type="text" inputmode="numeric" x-rupiah="partnerClientFee" :disabled="!partnerId" placeholder="Contoh: 600.000" class="input font-bold disabled:bg-stone-100 disabled:text-stone-400">
                     <p class="mt-1 text-xs text-stone-500">Harga yang ditagihkan ke client (otomatis ditambahkan ke Total Invoice).</p>
                 </div>
 
@@ -145,7 +146,7 @@
                     </div>
                     <div class="col-span-3">
                         <span class="font-bold text-stone-700">Harga Satuan (Rp)</span>
-                        <p class="text-[10px] text-stone-500">Nominal per unit tanpa titik (mis: 1000000)</p>
+                        <p class="text-[10px] text-stone-500">Otomatis terformat Rupiah (mis: 1.000.000)</p>
                     </div>
                     <div class="col-span-1 text-center font-bold text-stone-400">Hapus</div>
                 </div>
@@ -162,8 +163,9 @@
                                 <input :name="`items[${i}][qty]`" x-model.number="it.qty" type="number" min="1" placeholder="1" class="input mt-0 text-center sm:text-left" required>
                             </div>
                             <div class="col-span-6 sm:col-span-3">
-                                <label class="mb-1 block text-[10px] font-bold uppercase text-stone-500 sm:hidden">Harga (Rp, mis: 1000000)</label>
-                                <input :name="`items[${i}][price]`" x-model.number="it.price" type="number" min="0" step="1000" placeholder="1000000" class="input mt-0 font-bold" required>
+                                <label class="mb-1 block text-[10px] font-bold uppercase text-stone-500 sm:hidden">Harga (Rp, mis: 1.000.000)</label>
+                                <input :name="`items[${i}][price]`" type="hidden" :value="Number(it.price) || 0">
+                                <input type="text" inputmode="numeric" x-rupiah="it.price" data-zero-on-blur="1" placeholder="1.000.000" class="input mt-0 font-bold" required>
                             </div>
                             <div class="col-span-2 flex items-end justify-center pt-5 sm:col-span-1 sm:pt-0">
                                 <button type="button" @click="items.length > 1 && items.splice(i, 1)" class="rounded-lg px-2.5 py-2 text-center text-red-500 transition hover:bg-red-50" title="Hapus item">✕</button>
@@ -175,7 +177,8 @@
                 <div class="mt-4 flex flex-col items-end gap-1 border-t border-stone-100 pt-4 text-sm">
                     <div class="flex flex-wrap items-center justify-end gap-3">
                         <label class="text-xs font-bold uppercase tracking-wider text-stone-600" for="discount">Diskon (Rp)</label>
-                        <input id="discount" type="number" min="0" step="1000" name="discount" x-model.number="discount" class="input mt-0 w-44 text-right font-bold">
+                        <input type="hidden" name="discount" :value="Number(discount) || 0">
+                        <input id="discount" type="text" inputmode="numeric" x-rupiah="discount" class="input mt-0 w-44 text-right font-bold">
                     </div>
                     <p class="text-[11px] text-stone-400">Potongan harga dalam Rupiah, isi 0 jika tidak ada diskon.</p>
                 </div>
@@ -211,10 +214,11 @@
                         </select>
                     </div>
 
-                    <div x-show="paymentChoice !== 'belum'" x-cloak class="sm:col-span-2">
+                    <div x-show="paymentChoice !== 'belum'" x-cloak x-effect="if (paymentChoice === 'lunas') dpAmount = total" class="sm:col-span-2">
                         <label class="label" for="dp_amount">Nominal DP / Dibayar (Rp)</label>
-                        <input id="dp_amount" name="dp_amount" type="number" min="0" step="1000"
-                            x-model.number="dpAmount"
+                        <input type="hidden" name="dp_amount" :value="Number(dpAmount) || 0">
+                        <input id="dp_amount" type="text" inputmode="numeric"
+                            x-rupiah="dpAmount"
                             :readonly="paymentChoice === 'lunas'"
                             :class="paymentChoice === 'lunas' ? 'bg-emerald-50 text-emerald-900 border-emerald-200' : 'bg-white text-stone-900'"
                             class="input font-bold">
@@ -251,7 +255,8 @@
                                 <option value="">Pilih anggota…</option>
                                 @foreach($staff as $s)<option value="{{ $s->id }}">{{ $s->name }} — {{ $s->role_label }}</option>@endforeach
                             </select>
-                            <input :name="`team[${i}][fee]`" x-model.number="m.fee" type="number" min="0" step="1000" placeholder="Honor (Rp)" class="input mt-0 col-span-10 sm:col-span-4">
+                            <input :name="`team[${i}][fee]`" type="hidden" :value="Number(m.fee) || 0">
+                            <input type="text" inputmode="numeric" x-rupiah="m.fee" placeholder="Honor (Rp)" class="input mt-0 col-span-10 sm:col-span-4 font-bold">
                             <button type="button" @click="team.splice(i, 1)" class="col-span-2 rounded-lg py-2 text-center text-red-500 transition hover:bg-red-50 sm:col-span-1" title="Hapus anggota">✕</button>
                         </div>
                     </template>

@@ -13,7 +13,7 @@
 <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4"><p class="font-bold text-amber-950">Rekening resmi Cucuk Lampah</p>@if($vendor && $vendor->bank_name && $vendor->bank_account)<p class="mt-2 text-sm text-stone-600">{{ $vendor->bank_name }}</p><p class="text-xl font-black tracking-wide">{{ $vendor->bank_account }}</p><p class="text-sm">a.n. <b>{{ $vendor->bank_holder ?: $vendor->name }}</b></p>@else<p class="mt-2 text-sm text-amber-900">Informasi rekening belum tersedia. Silakan hubungi admin Cucuk Lampah sebelum melakukan transfer.</p>@endif</div>
 <div class="mt-4"><label class="mb-1 block text-sm font-semibold">Status Pembayaran</label><select id="paymentChoice" name="payment_choice" class="w-full rounded-lg border-stone-300"><option value="none" @selected(old('payment_choice','none')==='none')>Belum Bayar</option><option value="dp" @selected(old('payment_choice')==='dp')>DP (Uang Muka)</option><option value="pelunasan" @selected(old('payment_choice')==='pelunasan')>Lunas / Pelunasan</option></select></div>
 <div id="paymentFields" class="mt-4 hidden space-y-4 rounded-xl border border-stone-200 bg-stone-50 p-4"><div class="rounded-lg bg-white p-3 text-sm"><p>Total harga paket: <strong id="packageTotal">Pilih paket terlebih dahulu</strong></p><p class="mt-1 text-xs text-stone-500" id="paymentHint">Pilih paket untuk mengisi pembayaran.</p></div>
-<div><label class="mb-1 block text-sm font-semibold">Nominal Transfer (Rp) *</label><input id="paymentAmount" type="number" name="payment_amount" min="1" value="{{ old('payment_amount') }}" class="w-full rounded-lg border-stone-300" placeholder="Masukkan nominal transfer"></div>
+<div><label class="mb-1 block text-sm font-semibold">Nominal Transfer (Rp) *</label><input id="paymentAmount" type="text" inputmode="numeric" data-rupiah name="payment_amount" value="{{ old('payment_amount') }}" class="w-full rounded-lg border-stone-300 font-bold" placeholder="Contoh: 100.000"></div>
 <div><label class="mb-1 block text-sm font-semibold">Tanggal Transfer *</label><input type="date" name="paid_at" max="{{ now()->toDateString() }}" value="{{ old('paid_at',now()->toDateString()) }}" class="w-full rounded-lg border-stone-300"></div>
 <div><label class="mb-1 block text-sm font-semibold">Upload Bukti Transfer * (JPG, PNG, WEBP, PDF · maks. 5 MB)</label><input type="file" name="proof" accept=".jpg,.jpeg,.png,.webp,.pdf" class="w-full rounded-lg border border-stone-300 bg-white p-2 text-sm"><p class="mt-1 text-xs text-stone-500">Pastikan nominal dan tujuan transfer terlihat jelas pada bukti.</p></div>
 <div><label class="mb-1 block text-sm font-semibold">Catatan Pembayaran (opsional)</label><textarea name="client_note" rows="2" class="w-full rounded-lg border-stone-300" placeholder="Contoh: Transfer dari rekening atas nama ...">{{ old('client_note') }}</textarea></div></div></div>
@@ -40,6 +40,7 @@
         if (choice.value === 'pelunasan' && total > 0) {
             amount.value = total;
             amount.readOnly = true;
+            amount.dispatchEvent(new Event('rupiah:sync'));
             hint.textContent = 'Nominal pelunasan mengikuti total harga paket.';
         } else {
             amount.readOnly = false;
@@ -50,7 +51,10 @@
                 amount.removeAttribute('max');
                 hint.textContent = 'Pilih paket terlebih dahulu untuk melakukan pembayaran.';
             }
-            if (choice.value === 'none') amount.value = '';
+            if (choice.value === 'none') {
+                amount.value = '';
+                amount.dispatchEvent(new Event('rupiah:sync'));
+            }
         }
         if (active && total <= 0) hint.textContent = 'Silakan pilih paket terlebih dahulu sebelum mengirim pembayaran.';
     }

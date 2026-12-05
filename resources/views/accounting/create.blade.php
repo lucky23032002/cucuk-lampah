@@ -12,7 +12,7 @@
         </div></div>
     <div class="grid gap-4 sm:grid-cols-2">
         <x-field name="date" label="Tanggal" type="date" :value="today()->format('Y-m-d')" required />
-        <x-field name="amount" label="Nominal (Rp)" type="number" required />
+        <x-field name="amount" label="Nominal (Rp)" type="rupiah" required />
         <x-field name="description" label="Keterangan" class="sm:col-span-2" required />
         <div><label class="label" x-text="type === 'pemasukan' ? 'Masuk ke' : (type === 'prive' || type === 'pengeluaran' || type === 'aset' ? 'Dibayar dari' : 'Masuk ke')"></label>
             <select name="cash_account_id" class="input" required>@foreach($cash as $a)<option value="{{ $a->id }}" @selected(old('cash_account_id') == $a->id)>{{ $a->name }}</option>@endforeach</select></div>

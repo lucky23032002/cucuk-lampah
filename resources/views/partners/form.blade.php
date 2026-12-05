@@ -9,7 +9,7 @@
         <x-field name="name" label="Nama Partner" :value="$partner->name" placeholder="Contoh: MC Budi / WO Sekar" required />
         <x-field name="type" label="Jenis" type="select" :options="\App\Models\Partner::TYPES" :value="$partner->type" required />
         <x-field name="phone" label="No. WhatsApp" type="tel" :value="$partner->phone" placeholder="08xxxxxxxxxx" />
-        <x-field name="fee_value" label="Fee (Rp)" type="number" :value="$partner->exists ? (int) $partner->fee_value : null" placeholder="Contoh: 150000" hint="Nominal fee partner dalam Rupiah (boleh 0 jika diisi per invoice)" />
+        <x-field name="fee_value" label="Fee (Rp)" type="rupiah" :value="$partner->exists ? (int) $partner->fee_value : null" placeholder="Contoh: 150.000" hint="Nominal fee partner dalam Rupiah (boleh 0 jika diisi per invoice)" />
     </div>
 
     <x-field name="address" label="Alamat" type="textarea" :value="$partner->address" placeholder="Alamat domisili atau basecamp partner (opsional)" />

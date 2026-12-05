@@ -6,7 +6,7 @@
     <div class="grid gap-4 sm:grid-cols-2">
         <x-field name="name" label="Nama Paket" :value="$package->name" required />
         <x-field name="category" label="Kategori" type="select" :options="\App\Models\Package::CATEGORIES" :value="$package->category" required />
-        <x-field name="price" label="Harga (Rp)" type="number" :value="$package->price" required />
+        <x-field name="price" label="Harga (Rp)" type="rupiah" :value="$package->price" required />
         <x-field name="sort" label="Urutan" type="number" :value="$package->sort" />
     </div>
     <x-field name="description" label="Deskripsi singkat" type="textarea" :value="$package->description" />

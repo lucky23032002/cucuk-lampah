@@ -80,14 +80,19 @@
                     </div>
                     <p class="mt-0.5 text-xs text-stone-500">{{ $i->number }} · {{ $i->event_type_label }} · Acara @tgl($i->event_date)</p>
                 </div>
-                <div class="flex items-center gap-4">
-                    <div class="text-right text-sm">
+                <div class="flex flex-wrap items-center justify-between gap-3 sm:justify-end sm:gap-4">
+                    <div class="text-left text-sm sm:text-right">
                         <p class="tabular-nums">Total <b>@rp($i->total)</b></p>
                         <p class="text-xs text-stone-500 tabular-nums">Dibayar @rp($i->paid) · Sisa <b class="{{ $i->balance > 0 ? 'text-red-600' : 'text-emerald-700' }}">@rp($i->balance)</b></p>
                     </div>
-                    @if($i->balance > 0)
-                        <button @click="open = !open" class="btn btn-gold btn-sm">+ Bayar</button>
-                    @endif
+                    <div class="flex flex-wrap items-center gap-2">
+                        @if(auth()->user()->canAccess('invoice'))
+                            <a href="{{ route('invoices.show', $i) }}" class="btn btn-ghost btn-sm">Detail Invoice →</a>
+                        @endif
+                        @if($i->balance > 0)
+                            <button @click="open = !open" class="btn btn-gold btn-sm">+ Bayar</button>
+                        @endif
+                    </div>
                 </div>
             </div>
             <div class="mt-4 flex items-center gap-3">

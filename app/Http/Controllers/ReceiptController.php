@@ -14,51 +14,79 @@ class ReceiptController extends Controller
         $isManager = $u->isAdmin() || $u->canAccess('receipt');
         $search = trim((string) $r->input('q', ''));
         $tab = (string) $r->input('tab', 'all');
+        $payStatus = (string) $r->input('status', 'all');
+        if (!in_array($payStatus, ['all', 'unpaid', 'paid'], true)) {
+            $payStatus = 'all';
+        }
 
-        $teamQuery = InvoiceTeam::with(['user', 'invoice'])
-            ->whereNotNull('paid_at')
+        $teamQuery = InvoiceTeam::with(['user', 'invoice.editorTask'])
+            ->where(fn ($q) => $q
+                ->whereNotNull('paid_at')
+                ->orWhereHas('invoice', fn ($inv) => $inv->scheduled())
+            )
             ->whereHas('invoice')
             ->when(!$isManager, fn ($q) => $q->where('user_id', $u->id));
 
-        $teamReceipts = $teamQuery->latest('paid_at')->latest('id')->get()->map(function (InvoiceTeam $m) {
+        $teamReceipts = $teamQuery->latest('id')->get()->map(function (InvoiceTeam $m) {
             $category = $m->role === 'penari' ? 'penari' : 'kreator';
+            $isPaid = $m->paid_at !== null;
+            $task = $m->invoice?->editorTask;
+            $needsContentUpload = !$isPaid
+                && ($m->user?->hasRole('konten') ?? false)
+                && !($task && ($task->foto_file || $task->video_file || $task->link_foto || $task->link_video));
+
             return (object) [
                 'kind' => 'team',
                 'category' => $category,
-                'receipt_number' => $m->receipt_number,
+                'sort_id' => $m->id,
+                'is_paid' => $isPaid,
+                'receipt_number' => $isPaid ? $m->receipt_number : 'Belum terbit',
                 'paid_at' => $m->paid_at,
                 'recipient_name' => $m->user?->name ?? '-',
                 'recipient_role' => $m->role_label,
                 'phone' => $m->user?->phone,
                 'invoice' => $m->invoice,
                 'amount' => (int) $m->fee,
-                'print_url' => route('receipts.team.show', $m),
-                'wa_url' => $m->wa_receipt_url,
-                'delete_url' => route('receipts.team.destroy', $m),
+                'needs_content_upload' => $needsContentUpload,
+                'invoice_url' => route('invoices.show', $m->invoice),
+                'pay_url' => route('invoices.team.pay', [$m->invoice, $m]),
+                'print_url' => $isPaid ? route('receipts.team.show', $m) : null,
+                'wa_url' => $isPaid ? $m->wa_receipt_url : null,
+                'delete_url' => $isPaid ? route('receipts.team.destroy', $m) : null,
             ];
         });
 
         $partnerReceipts = $isManager
             ? Invoice::with('partner')
                 ->whereNotNull('partner_id')
-                ->whereNotNull('partner_fee_paid_at')
-                ->latest('partner_fee_paid_at')
+                ->where(fn ($q) => $q
+                    ->whereNotNull('partner_fee_paid_at')
+                    ->orWhere(fn ($s) => $s->scheduled()->where('partner_fee', '>', 0))
+                )
                 ->latest('id')
                 ->get()
-                ->map(fn (Invoice $inv) => (object) [
-                    'kind' => 'partner',
-                    'category' => 'partner',
-                    'receipt_number' => $inv->partner_receipt_number,
-                    'paid_at' => $inv->partner_fee_paid_at,
-                    'recipient_name' => $inv->partner?->name ?? '-',
-                    'recipient_role' => 'Partner · ' . ($inv->partner?->type ?: 'Partner'),
-                    'phone' => $inv->partner?->phone,
-                    'invoice' => $inv,
-                    'amount' => (int) $inv->partner_fee,
-                    'print_url' => route('receipts.partner.show', $inv),
-                    'wa_url' => $inv->wa_partner_receipt_url,
-                    'delete_url' => route('receipts.partner.destroy', $inv),
-                ])
+                ->map(function (Invoice $inv) {
+                    $isPaid = $inv->partner_fee_paid_at !== null;
+                    return (object) [
+                        'kind' => 'partner',
+                        'category' => 'partner',
+                        'sort_id' => $inv->id,
+                        'is_paid' => $isPaid,
+                        'receipt_number' => $isPaid ? $inv->partner_receipt_number : 'Belum terbit',
+                        'paid_at' => $inv->partner_fee_paid_at,
+                        'recipient_name' => $inv->partner?->name ?? '-',
+                        'recipient_role' => 'Partner · ' . ($inv->partner?->type ?: 'Partner'),
+                        'phone' => $inv->partner?->phone,
+                        'invoice' => $inv,
+                        'amount' => (int) $inv->partner_fee,
+                        'needs_content_upload' => false,
+                        'invoice_url' => route('invoices.show', $inv),
+                        'pay_url' => route('invoices.partnerfee.pay', $inv),
+                        'print_url' => $isPaid ? route('receipts.partner.show', $inv) : null,
+                        'wa_url' => $isPaid ? $inv->wa_partner_receipt_url : null,
+                        'delete_url' => $isPaid ? route('receipts.partner.destroy', $inv) : null,
+                    ];
+                })
             : collect();
 
         $allPayouts = $teamReceipts
@@ -72,7 +100,9 @@ class ReceiptController extends Controller
                     || str_contains(mb_strtolower($item->invoice?->number ?? ''), $needle)
                 );
             })
-            ->sortByDesc(fn ($item) => ($item->paid_at?->format('Y-m-d') ?? '0000-00-00') . '-' . $item->receipt_number)
+            ->sortByDesc(fn ($item) => ($item->is_paid ? '0' : '1')
+                . '-' . ($item->paid_at?->format('Y-m-d') ?? $item->invoice?->event_date?->format('Y-m-d') ?? '0000-00-00')
+                . '-' . str_pad((string) $item->sort_id, 10, '0', STR_PAD_LEFT))
             ->values();
 
         $payoutCounts = [
@@ -87,18 +117,32 @@ class ReceiptController extends Controller
             $tab = 'all';
         }
 
-        $payoutReceipts = $tab !== 'all'
+        $byTab = $tab !== 'all'
             ? $allPayouts->where('category', $tab)->values()
             : $allPayouts;
 
-        $unpaidTeamCount = $isManager ? InvoiceTeam::whereNull('paid_at')->where('fee', '>', 0)->count() : 0;
-        $unpaidPartnerCount = $isManager ? Invoice::whereNotNull('partner_id')->whereNull('partner_fee_paid_at')->where('partner_fee', '>', 0)->count() : 0;
+        $statusCounts = [
+            'all' => $byTab->count(),
+            'unpaid' => $byTab->where('is_paid', false)->count(),
+            'paid' => $byTab->where('is_paid', true)->count(),
+        ];
+
+        $payoutReceipts = match ($payStatus) {
+            'unpaid' => $byTab->where('is_paid', false)->values(),
+            'paid' => $byTab->where('is_paid', true)->values(),
+            default => $byTab,
+        };
+
+        $unpaidTeamCount = $isManager ? InvoiceTeam::whereNull('paid_at')->whereHas('invoice', fn ($q) => $q->scheduled())->count() : 0;
+        $unpaidPartnerCount = $isManager ? Invoice::scheduled()->whereNotNull('partner_id')->whereNull('partner_fee_paid_at')->where('partner_fee', '>', 0)->count() : 0;
 
         return view('receipts.index', compact(
             'payoutReceipts',
             'payoutCounts',
+            'statusCounts',
             'search',
             'tab',
+            'payStatus',
             'isManager',
             'unpaidTeamCount',
             'unpaidPartnerCount'

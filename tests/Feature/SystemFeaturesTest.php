@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\{Booking, Costume, EditorTask, Invoice, InvoiceTeam, Package, User, VendorProfile, WaReminder};
+use App\Models\{Account, Booking, Costume, EditorTask, Invoice, InvoiceTeam, Package, User, VendorProfile, WaReminder};
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -293,5 +293,61 @@ class SystemFeaturesTest extends TestCase
         $three = Booking::where('client_name', 'Acara Tiga Tokoh')->firstOrFail();
         $this->assertSame(3, $three->dancer_count);
         $this->assertSame('3 tokoh - Gatotkaca, Anoman dan Rama', $three->invoice->items()->first()->description);
+    }
+
+    public function test_team_assignment_appears_in_receipts_with_unpaid_then_paid_status(): void
+    {
+        Account::create(['code' => '1102', 'name' => 'Bank', 'type' => 'asset', 'is_cash' => true]);
+        Account::create(['code' => '5101', 'name' => 'Honor Freelance', 'type' => 'expense', 'is_cash' => false]);
+
+        $admin = $this->adminUser();
+        $dancer = User::create([
+            'name' => 'Dewi Penari',
+            'email' => 'dewi@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'penari',
+            'roles' => ['penari'],
+            'is_active' => true,
+        ]);
+
+        $invoice = Invoice::create([
+            'number' => Invoice::nextNumber(),
+            'invoice_date' => today(),
+            'client_name' => 'Acara Dewi',
+            'client_phone' => '081233334444',
+            'event_type' => 'wedding',
+            'event_date' => now()->addDays(7)->toDateString(),
+            'subtotal' => 1000000,
+            'total' => 1000000,
+        ]);
+        $member = InvoiceTeam::create([
+            'invoice_id' => $invoice->id,
+            'user_id' => $dancer->id,
+            'role' => 'penari',
+            'fee' => 350000,
+        ]);
+
+        // Penugasan belum dibayar langsung muncul di /receipts dengan status Belum Dibayar
+        $this->actingAs($admin)->get('/receipts')
+            ->assertOk()
+            ->assertSee('Dewi Penari')
+            ->assertSee('Acara Dewi')
+            ->assertSee('Belum Dibayar');
+
+        $this->actingAs($dancer)->get('/receipts')
+            ->assertOk()
+            ->assertSee('Dewi Penari')
+            ->assertSee('Belum Dibayar');
+
+        // Setelah dibayar, status berubah menjadi Sudah Dibayar dan kuitansi bisa dicetak
+        $this->actingAs($admin)->post("/invoices/{$invoice->id}/team/{$member->id}/pay", [
+            'method' => 'transfer',
+        ])->assertRedirect();
+
+        $this->actingAs($admin)->get('/receipts?status=paid')
+            ->assertOk()
+            ->assertSee('Dewi Penari')
+            ->assertSee('Sudah Dibayar')
+            ->assertSee($member->receipt_number);
     }
 }

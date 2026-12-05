@@ -93,7 +93,7 @@
                         Portal Tim
                     </a>
                 @endauth
-                <a href="{{ $bookingWaUrl ?: route('booking.create') }}" @if($bookingWaUrl) target="_blank" rel="noopener noreferrer" @endif class="btn btn-gold btn-sm btn-shimmer rounded-full px-3.5 py-2 text-xs font-bold shadow-lg shadow-amber-950/40 sm:px-5">
+                <a href="{{ route('booking.create') }}" class="btn btn-gold btn-sm btn-shimmer rounded-full px-3.5 py-2 text-xs font-bold shadow-lg shadow-amber-950/40 sm:px-5">
                     <span class="hidden sm:inline">Booking Sekarang</span>
                     <span class="sm:hidden">Booking</span>
                     <span>→</span>
@@ -305,7 +305,7 @@
                             <p class="text-xs font-bold uppercase tracking-wider text-amber-800">Siap Merancang Prosesi Anda?</p>
                             <p class="mt-0.5 text-xs text-stone-600">Konsultasikan konsep lakon, formasi penari, dan jadwal acara bersama tim kami.</p>
                         </div>
-                        <a href="{{ $bookingWaUrl }}" class="btn btn-gold btn-sm rounded-full px-5 py-2.5 text-xs font-bold shadow-md">
+                        <a href="{{ route('booking.create') }}" class="btn btn-gold btn-sm rounded-full px-5 py-2.5 text-xs font-bold shadow-md">
                             Booking Sekarang →
                         </a>
                     </div>
@@ -338,7 +338,7 @@
                             <div class="flex flex-1 flex-col p-6">
                                 <h3 class="font-serif text-2xl font-bold text-stone-900">{{ $c->name }}</h3>
                                 @if($c->description)<p class="mt-1.5 flex-1 text-xs leading-relaxed text-stone-500">{{ $c->description }}</p>@else<div class="flex-1"></div>@endif
-                                <a href="{{ $bookingWaUrl }}" class="btn btn-ghost btn-sm mt-5 w-full" target="_blank" rel="noopener noreferrer">Booking dengan Tokoh Ini →</a>
+                                <a href="{{ route('booking.create', ['lakon' => $c->name]) }}" class="btn btn-ghost btn-sm mt-5 w-full">Booking dengan Tokoh Ini →</a>
                             </div>
                         </article>
                     @endforeach

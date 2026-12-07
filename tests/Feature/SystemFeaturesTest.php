@@ -585,4 +585,67 @@ class SystemFeaturesTest extends TestCase
 
         $this->assertNull($kontenAssignment->fresh()->paid_at);
     }
+
+    public function test_optional_gmaps_url_shows_button_when_filled_and_hides_when_empty(): void
+    {
+        $admin = $this->adminUser();
+
+        $this->post('/booking', [
+            'client_name' => 'Acara Dengan Gmaps',
+            'client_phone' => '081200001111',
+            'event_date' => now()->addDays(4)->toDateString(),
+            'event_time' => '09:00',
+            'event_location' => 'Gedung Serbaguna',
+            'gmaps_url' => 'https://maps.app.goo.gl/contoh123',
+            'package_price' => 1000000,
+            'dp_amount' => 500000,
+            'payment_choice' => 'dp',
+        ])->assertRedirect();
+
+        $withMaps = Booking::where('client_name', 'Acara Dengan Gmaps')->firstOrFail();
+        $this->actingAs($admin)->put('/bookings/' . $withMaps->id, ['status' => 'diterima'])->assertRedirect();
+
+        $this->assertSame('https://maps.app.goo.gl/contoh123', $withMaps->fresh()->gmaps_url);
+        $this->assertSame('https://maps.app.goo.gl/contoh123', $withMaps->invoice->fresh()->gmaps_url);
+
+        $this->actingAs($admin)->get('/bookings')
+            ->assertOk()
+            ->assertSee('https://maps.app.goo.gl/contoh123')
+            ->assertSee('Gmaps');
+        $this->actingAs($admin)->get('/bookings/' . $withMaps->id)
+            ->assertOk()
+            ->assertSee('Buka Google Maps');
+        $this->actingAs($admin)->get('/invoices/' . $withMaps->invoice_id)
+            ->assertOk()
+            ->assertSee('Buka Google Maps');
+        $this->actingAs($admin)->get('/jadwal')
+            ->assertOk()
+            ->assertSee('Buka Google Maps')
+            ->assertSee('https://maps.app.goo.gl/contoh123');
+
+        // Booking tanpa URL Google Maps tidak menampilkan tombol Google Maps
+        $this->post('/booking', [
+            'client_name' => 'Acara Tanpa Gmaps',
+            'client_phone' => '081200002222',
+            'event_date' => now()->addDays(5)->toDateString(),
+            'event_time' => '10:00',
+            'event_location' => 'Pendopo Desa',
+            'package_price' => 1000000,
+            'dp_amount' => 500000,
+            'payment_choice' => 'dp',
+        ])->assertRedirect();
+
+        $withoutMaps = Booking::where('client_name', 'Acara Tanpa Gmaps')->firstOrFail();
+        $this->actingAs($admin)->put('/bookings/' . $withoutMaps->id, ['status' => 'diterima'])->assertRedirect();
+
+        $this->actingAs($admin)->get('/bookings/' . $withoutMaps->id)
+            ->assertOk()
+            ->assertDontSee('Buka Google Maps');
+        $this->actingAs($admin)->get('/invoices/' . $withoutMaps->invoice_id)
+            ->assertOk()
+            ->assertDontSee('Buka Google Maps');
+        $this->actingAs($admin)->get('/jadwal?q=Acara+Tanpa+Gmaps')
+            ->assertOk()
+            ->assertDontSee('Buka Google Maps');
+    }
 }

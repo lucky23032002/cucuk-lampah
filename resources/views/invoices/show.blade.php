@@ -31,11 +31,18 @@
                 </div>
                 <span class="badge {{ $invoice->status_class }} shrink-0 text-xs sm:text-sm">{{ $invoice->status_label }}</span>
             </div>
+            @php $gmapsUrl = trim((string) ($invoice->gmaps_url ?: ($invoice->booking?->gmaps_url ?? ''))); @endphp
             <dl class="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
                 <div class="min-w-0"><dt class="label">Tgl Invoice</dt><dd class="mt-0.5">@tgl($invoice->invoice_date)</dd></div>
                 <div class="min-w-0"><dt class="label">Acara</dt><dd class="mt-0.5 break-words">{{ $invoice->event_type_label }}</dd></div>
                 <div class="min-w-0"><dt class="label">Tanggal Acara</dt><dd class="mt-0.5">@tgl($invoice->event_date) {{ $invoice->event_time }}</dd></div>
-                <div class="col-span-2 min-w-0 sm:col-span-1"><dt class="label">Lokasi</dt><dd class="mt-0.5 break-words">{{ $invoice->event_location ?: '-' }}</dd></div>
+                <div class="col-span-2 min-w-0 sm:col-span-1">
+                    <dt class="label">Lokasi</dt>
+                    <dd class="mt-0.5 break-words [overflow-wrap:anywhere]">{{ $invoice->event_location ?: '-' }}</dd>
+                    @if($gmapsUrl !== '')
+                        <a href="{{ $gmapsUrl }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm mt-1.5 border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100">📍 Buka Google Maps ↗</a>
+                    @endif
+                </div>
             </dl>
         </div>
 

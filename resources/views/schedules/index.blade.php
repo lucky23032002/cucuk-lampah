@@ -201,8 +201,16 @@
             <div class="mt-4 break-words border-t border-stone-100 pt-3 text-xs text-stone-500">
                 <span class="font-semibold text-stone-700">Tim:</span> {{ $i->team->map(fn($m)=>$m->user->name . ' (' . $m->role_label . ')')->join(', ') ?: 'Belum ditugaskan' }}
             </div>
-            @if(auth()->user()->isAdmin())
-                <a class="btn btn-ghost btn-sm mt-4 self-start text-amber-700" href="{{ route('invoices.show',$i) }}">Kelola penugasan →</a>
+            @php $gmapsUrl = trim((string) ($i->gmaps_url ?: ($i->booking?->gmaps_url ?? ''))); @endphp
+            @if($gmapsUrl !== '' || auth()->user()->isAdmin())
+                <div class="mt-4 flex flex-wrap items-center gap-2">
+                    @if($gmapsUrl !== '')
+                        <a href="{{ $gmapsUrl }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100">📍 Buka Google Maps ↗</a>
+                    @endif
+                    @if(auth()->user()->isAdmin())
+                        <a class="btn btn-ghost btn-sm text-amber-700" href="{{ route('invoices.show',$i) }}">Kelola penugasan →</a>
+                    @endif
+                </div>
             @endif
         </article>
     @empty

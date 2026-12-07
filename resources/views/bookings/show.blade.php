@@ -31,10 +31,17 @@
         @php
             $igPengantin = $booking->ig_pengantin ?: ($booking->invoice?->editorTask?->vendor_instagrams['ig_pengantin'] ?? null);
             $igUrl = \App\Models\EditorTask::instagramUrl($igPengantin);
+            $gmapsUrl = trim((string) ($booking->gmaps_url ?: ($booking->invoice?->gmaps_url ?? '')));
         @endphp
         <dl class="mt-5 grid gap-4 text-sm sm:grid-cols-2">
             <div><dt class="label">Tanggal &amp; Jam</dt><dd class="mt-1 font-semibold">@tgl($booking->event_date) · {{ $booking->event_time ?: '-' }}</dd></div>
-            <div><dt class="label">Lokasi</dt><dd class="mt-1 font-semibold">{{ $booking->event_location }}</dd></div>
+            <div class="min-w-0">
+                <dt class="label">Lokasi</dt>
+                <dd class="mt-1 break-words [overflow-wrap:anywhere] font-semibold">{{ $booking->event_location }}</dd>
+                @if($gmapsUrl !== '')
+                    <a href="{{ $gmapsUrl }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm mt-1.5 border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100">📍 Buka Google Maps ↗</a>
+                @endif
+            </div>
             <div><dt class="label">IG Pengantin</dt><dd class="mt-1">@if($igUrl)<a href="{{ $igUrl }}" target="_blank" rel="noopener noreferrer" class="font-semibold text-amber-700 hover:underline">{{ $igPengantin }} ↗</a>@else{{ $igPengantin ?: '-' }}@endif</dd></div>
             <div><dt class="label">Paket</dt><dd class="mt-1">{{ $booking->package?->name ?: 'Custom / Input Nominal' }}</dd></div>
             <div><dt class="label">Tokoh / Lakon</dt><dd class="mt-1">{{ $booking->tokoh_lakon ?: '-' }}</dd></div>

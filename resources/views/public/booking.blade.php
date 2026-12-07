@@ -165,6 +165,10 @@
                             <label class="label" for="event_location">Lokasi acara <span class="text-red-500">*</span></label>
                             <input id="event_location" name="event_location" value="{{ old('event_location') }}" required maxlength="255" placeholder="Gedung, hotel, atau alamat lengkap" class="input">
                         </div>
+                        <div class="sm:col-span-2">
+                            <label class="label" for="gmaps_url">URL Google Maps (Opsional)</label>
+                            <input id="gmaps_url" name="gmaps_url" type="url" value="{{ old('gmaps_url') }}" maxlength="500" placeholder="Contoh: https://maps.app.goo.gl/..." class="input">
+                        </div>
                     </div>
                 </section>
 

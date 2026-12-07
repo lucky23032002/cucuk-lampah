@@ -5,7 +5,7 @@ use App\Models\{Account, Booking, Costume, EditorTask, Invoice, InvoiceTeam, Jou
 use App\Services\Ledger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\{DB, Schema};
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
@@ -212,6 +212,7 @@ class InvoiceController extends Controller
             'client_name' => 'required|string|max:255', 'client_phone' => 'nullable|string|max:30', 'client_address' => 'nullable|string',
             'tokoh_lakon' => 'nullable|string|max:255', 'booking_code' => 'nullable|string|max:50',
             'event_date' => 'nullable|date', 'event_time' => 'nullable|string|max:50', 'event_location' => 'nullable|string|max:255',
+            'gmaps_url' => 'nullable|url|max:500',
             'partner_id' => 'nullable|exists:partners,id',
             'discount' => 'nullable|integer|min:0', 'partner_client_fee' => 'nullable|integer|min:0', 'notes' => 'nullable|string', 'mou_clauses' => 'nullable|string',
             'items' => 'required|array|min:1', 'items.*.description' => 'required|string|max:255',
@@ -273,6 +274,7 @@ class InvoiceController extends Controller
             'mou_clauses' => $d['mou_clauses'] ?: Invoice::defaultMou(),
         ]);
         if ($invoice?->partner_fee_paid_at) unset($attrs['partner_fee'], $attrs['partner_id']); // fee sudah dibayar, kunci
+        if (!Schema::hasColumn('invoices', 'gmaps_url')) unset($attrs['gmaps_url']);
 
         $proofPath = (!$invoice && $payAmount > 0 && $r->hasFile('proof'))
             ? $r->file('proof')->store('proofs', 'public')
@@ -282,6 +284,9 @@ class InvoiceController extends Controller
             $isNew = !$invoice;
             if ($invoice) {
                 $invoice->update($attrs);
+                if (array_key_exists('gmaps_url', $attrs) && $invoice->booking && Schema::hasColumn('bookings', 'gmaps_url')) {
+                    $invoice->booking->update(['gmaps_url' => $attrs['gmaps_url']]);
+                }
                 $invoice->items()->delete();
             } else {
                 $invoice = Invoice::create($attrs + ['number' => Invoice::nextNumber(), 'created_by' => auth()->id()]);

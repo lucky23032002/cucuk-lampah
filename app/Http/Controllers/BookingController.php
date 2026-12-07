@@ -32,6 +32,7 @@ class BookingController extends Controller
             'event_date' => 'required|date|after_or_equal:today',
             'event_time' => 'nullable|string|max:50',
             'event_location' => 'required|string|max:255',
+            'gmaps_url' => 'nullable|url|max:500',
             'tokoh_lakon' => 'nullable|string|max:255',
             'package_id' => 'nullable|exists:packages,id',
             'package_price' => 'required|integer|min:0|max:1000000000',
@@ -69,7 +70,8 @@ class BookingController extends Controller
             $tokohSummary = Booking::formatTokohSummary($d['tokoh_lakon'] ?? null);
             $dancerCount = max(1, count($tokohList));
             $eventDescription = $tokohSummary ?: ($package?->name ?: 'Pertunjukan Tari / Cucuk Lampah');
-            $invoice = Invoice::create([
+            $gmapsUrl = trim((string) ($d['gmaps_url'] ?? ''));
+            $invoicePayload = [
                 'number' => Invoice::nextNumber(),
                 'invoice_date' => today(),
                 'client_name' => $d['client_name'],
@@ -83,7 +85,11 @@ class BookingController extends Controller
                 'total' => $total,
                 'notes' => trim(($d['notes'] ?? '') . "\nDibuat otomatis dari booking " . $code),
                 'created_by' => null,
-            ]);
+            ];
+            if (Schema::hasColumn('invoices', 'gmaps_url')) {
+                $invoicePayload['gmaps_url'] = $gmapsUrl !== '' ? $gmapsUrl : null;
+            }
+            $invoice = Invoice::create($invoicePayload);
             $invoice->items()->create([
                 'description' => $tokohSummary ?: ($package?->name ?: 'Pertunjukan Tari / Cucuk Lampah'),
                 'qty' => 1,
@@ -118,6 +124,9 @@ class BookingController extends Controller
             ];
             if (Schema::hasColumn('bookings', 'ig_pengantin')) {
                 $bookingPayload['ig_pengantin'] = $igPengantin !== '' ? $igPengantin : null;
+            }
+            if (Schema::hasColumn('bookings', 'gmaps_url')) {
+                $bookingPayload['gmaps_url'] = $gmapsUrl !== '' ? $gmapsUrl : null;
             }
             Booking::create($bookingPayload);
         });

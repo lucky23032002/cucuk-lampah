@@ -259,14 +259,22 @@
             </thead>
             <tbody>
                 @forelse($bookings as $b)
+                    @php $bookingGmaps = trim((string) ($b->gmaps_url ?: ($b->invoice?->gmaps_url ?? ''))); @endphp
                     <tr class="border-b border-stone-100 transition last:border-0 hover:bg-amber-50/40 {{ $b->status === 'menunggu_verifikasi' ? 'bg-amber-50/35' : '' }}">
                         <td class="td font-mono text-xs font-bold text-stone-900">{{ $b->code }}</td>
                         <td class="td"><span class="font-semibold text-stone-900">{{ $b->client_name }}</span><br><span class="text-xs text-stone-400">{{ $b->client_phone }}</span></td>
-                        <td class="td">{{ $b->event_type ?: 'Penyewaan Penari' }}<br><span class="text-xs text-stone-400">@tgl($b->event_date) {{ $b->event_time }}</span>@if($b->invoice?->partner)<br><span class="text-[11px] font-semibold text-purple-700">Partner: {{ $b->invoice->partner->name }} ({{ $b->invoice->partner->type }})</span>@elseif($b->team_vendor)<br><span class="text-[11px] text-stone-500">Tim/Vendor: {{ $b->team_vendor }}</span>@endif</td>
+                        <td class="td">{{ $b->event_type ?: 'Penyewaan Penari' }}<br><span class="text-xs text-stone-400">@tgl($b->event_date) {{ $b->event_time }}</span>@if($b->event_location)<br><span class="text-[11px] text-stone-500">{{ \Illuminate\Support\Str::limit($b->event_location, 45) }}</span>@endif @if($b->invoice?->partner)<br><span class="text-[11px] font-semibold text-purple-700">Partner: {{ $b->invoice->partner->name }} ({{ $b->invoice->partner->type }})</span>@elseif($b->team_vendor)<br><span class="text-[11px] text-stone-500">Tim/Vendor: {{ $b->team_vendor }}</span>@endif</td>
                         <td class="td text-right font-bold tabular-nums">@rp($b->total)</td>
                         <td class="td"><span class="badge border {{ $b->payment_color }}">{{ $b->payment_label }}</span>@if($b->payment_proof)<span class="ml-1 text-xs text-amber-700" title="Ada bukti transfer">📎</span>@endif</td>
                         <td class="td"><span class="badge {{ $b->verification_color }}">{{ $b->verification_label }}</span></td>
-                        <td class="td text-right"><a class="btn btn-ghost btn-sm" href="{{ route('bookings.show',$b) }}">Detail</a></td>
+                        <td class="td whitespace-nowrap text-right">
+                            <div class="inline-flex items-center gap-1.5">
+                                @if($bookingGmaps !== '')
+                                    <a href="{{ $bookingGmaps }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100">📍 Gmaps ↗</a>
+                                @endif
+                                <a class="btn btn-ghost btn-sm" href="{{ route('bookings.show',$b) }}">Detail</a>
+                            </div>
+                        </td>
                     </tr>
                 @empty
                     @if($dateManualInvoices->isEmpty())
@@ -290,7 +298,14 @@
                         <td class="td text-right font-bold tabular-nums">@rp($inv->total)</td>
                         <td class="td"><span class="badge border {{ $invBadge }}">{{ $invLabel }}</span></td>
                         <td class="td"><span class="badge bg-stone-100 text-stone-700">Invoice Manual</span></td>
-                        <td class="td text-right">@if(auth()->user()->isAdmin())<a class="btn btn-ghost btn-sm" href="{{ route('invoices.show', $inv) }}">Detail</a>@else<span class="text-xs text-stone-400">Info Jadwal</span>@endif</td>
+                        <td class="td whitespace-nowrap text-right">
+                            <div class="inline-flex items-center gap-1.5">
+                                @if(!empty($inv->gmaps_url))
+                                    <a href="{{ $inv->gmaps_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100">📍 Gmaps ↗</a>
+                                @endif
+                                @if(auth()->user()->isAdmin())<a class="btn btn-ghost btn-sm" href="{{ route('invoices.show', $inv) }}">Detail</a>@else<span class="text-xs text-stone-400">Info Jadwal</span>@endif
+                            </div>
+                        </td>
                     </tr>
                 @endforeach
             </tbody>

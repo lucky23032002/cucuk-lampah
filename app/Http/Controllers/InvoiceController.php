@@ -93,15 +93,15 @@ class InvoiceController extends Controller
     {
         abort_unless($member->invoice_id === $invoice->id, 404);
         $member->loadMissing('user');
-        if ($member->user->hasRole('konten')) {
-            $task = $invoice->editorTask;
-            abort_unless($task && ($task->foto_file || $task->video_file || $task->link_foto || $task->link_video), 422,
-                'Honor tim konten baru dapat dibayarkan setelah hasil konten diunggah.');
-        }
         if ($member->paid_at) {
             Ledger::forget($member->journal_entry_id);
             $member->update(['paid_at' => null, 'journal_entry_id' => null]);
             return back()->with('ok', 'Pembayaran honor dibatalkan.');
+        }
+        if ($member->role === 'konten') {
+            $task = $invoice->editorTask;
+            abort_unless($task && ($task->foto_file || $task->video_file || $task->link_foto || $task->link_video), 422,
+                'Honor tim konten baru dapat dibayarkan setelah hasil konten diunggah.');
         }
         if ($member->fee <= 0) return back()->withErrors('Honor masih Rp 0. Isi honor lewat Edit Invoice.');
         $fee = (int) $member->fee;

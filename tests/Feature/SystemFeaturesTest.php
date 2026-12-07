@@ -531,4 +531,58 @@ class SystemFeaturesTest extends TestCase
             ->assertOk()
             ->assertSee('<meta name="robots" content="noindex, nofollow">', false);
     }
+
+    public function test_dual_role_user_assigned_as_penari_can_be_paid_without_content_upload(): void
+    {
+        Account::create(['code' => '1101', 'name' => 'Kas', 'type' => 'asset', 'is_cash' => true]);
+        Account::create(['code' => '1102', 'name' => 'Bank', 'type' => 'asset', 'is_cash' => true]);
+        Account::create(['code' => '5101', 'name' => 'Honor Freelance', 'type' => 'expense', 'is_cash' => false]);
+
+        $admin = $this->adminUser();
+        $dualUser = User::create([
+            'name' => 'Dancer Plus Konten',
+            'email' => 'dualpay@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'penari',
+            'roles' => ['penari', 'konten'],
+            'is_active' => true,
+        ]);
+
+        $invoice = Invoice::create([
+            'number' => Invoice::nextNumber(),
+            'invoice_date' => today(),
+            'client_name' => 'Event Bayar Penari',
+            'client_phone' => '081200009999',
+            'event_date' => now()->addDays(3)->toDateString(),
+            'subtotal' => 500000,
+            'total' => 500000,
+        ]);
+        EditorTask::create(['invoice_id' => $invoice->id]);
+
+        $penariAssignment = InvoiceTeam::create([
+            'invoice_id' => $invoice->id,
+            'user_id' => $dualUser->id,
+            'role' => 'penari',
+            'fee' => 500000,
+        ]);
+
+        $this->actingAs($admin)->post("/invoices/{$invoice->id}/team/{$penariAssignment->id}/pay", [
+            'method' => 'transfer',
+        ])->assertRedirect();
+
+        $this->assertNotNull($penariAssignment->fresh()->paid_at);
+
+        $kontenAssignment = InvoiceTeam::create([
+            'invoice_id' => $invoice->id,
+            'user_id' => $dualUser->id,
+            'role' => 'konten',
+            'fee' => 200000,
+        ]);
+
+        $this->actingAs($admin)->post("/invoices/{$invoice->id}/team/{$kontenAssignment->id}/pay", [
+            'method' => 'transfer',
+        ])->assertStatus(422);
+
+        $this->assertNull($kontenAssignment->fresh()->paid_at);
+    }
 }

@@ -32,7 +32,7 @@ class ReceiptController extends Controller
             $isPaid = $m->paid_at !== null;
             $task = $m->invoice?->editorTask;
             $needsContentUpload = !$isPaid
-                && ($m->user?->hasRole('konten') ?? false)
+                && $m->role === 'konten'
                 && !($task && ($task->foto_file || $task->video_file || $task->link_foto || $task->link_video));
 
             return (object) [

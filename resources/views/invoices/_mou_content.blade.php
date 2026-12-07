@@ -33,7 +33,7 @@
         <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-700">Pihak Kedua</p>
         <p class="mt-1 font-bold text-stone-900">{{ $invoice->client_name }}</p>
         <p class="text-stone-600">{{ $invoice->client_phone ?: '-' }}</p>
-        <p class="text-stone-500">{{ $invoice->client_address ?: '-' }}</p>
+        <p class="text-stone-500">{{ $invoice->client_address ?: ($invoice->event_location ?: '-') }}</p>
     </div>
 </div>
 

@@ -55,11 +55,6 @@
                     <input id="gmaps_url" name="gmaps_url" type="url" value="{{ old('gmaps_url', $invoice->gmaps_url ?: $invoice->booking?->gmaps_url) }}" maxlength="500" placeholder="Contoh: https://maps.app.goo.gl/..." class="input">
                 </div>
 
-                <div class="sm:col-span-2">
-                    <label class="label" for="client_address">Alamat client</label>
-                    <textarea id="client_address" name="client_address" rows="2" placeholder="Alamat domisili client (opsional)" class="input">{{ old('client_address', $invoice->client_address) }}</textarea>
-                </div>
-
                 <div>
                     <label class="label" for="invoice_date">Tanggal invoice <span class="text-red-500">*</span></label>
                     <input id="invoice_date" name="invoice_date" value="{{ old('invoice_date', $invoice->invoice_date?->format('Y-m-d')) }}" required type="date" class="input">

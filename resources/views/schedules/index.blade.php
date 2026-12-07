@@ -178,17 +178,27 @@
                 default => ['border-l-4 border-l-stone-400', 'border border-stone-200 bg-stone-100 text-stone-700', $i->status_label],
             };
         @endphp
-        <article class="card flex flex-col p-5 transition hover:shadow-md {{ $cardTone }}">
+        <article class="card flex min-w-0 flex-col p-5 transition hover:shadow-md {{ $cardTone }}">
             <div class="flex items-start justify-between gap-2">
-                <span class="rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-800">{{ $i->booking?->tokoh_lakon ?: $i->event_type_label }}</span>
-                <span class="badge {{ $badgeTone }}">{{ $schedLabel }}</span>
+                <span class="min-w-0 break-words rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-800">{{ $i->booking?->tokoh_lakon ?: $i->event_type_label }}</span>
+                <span class="badge shrink-0 {{ $badgeTone }}">{{ $schedLabel }}</span>
             </div>
-            <h2 class="mt-3 text-lg font-extrabold text-stone-900">{{ $i->client_name }}</h2>
+            <h2 class="mt-3 break-words text-lg font-extrabold text-stone-900">{{ $i->client_name }}</h2>
             <div class="mt-3 space-y-1.5 text-xs text-stone-600">
-                <p class="flex items-center gap-2"><span class="font-bold text-stone-400">TGL</span> @tgl($i->event_date) · {{ $i->event_time ?: '-' }}</p>
-                <p class="flex items-start gap-2"><span class="font-bold text-stone-400">LOK</span> <span>{{ $i->event_location ?: '-' }}</span></p>
+                <p class="flex items-start gap-2"><span class="shrink-0 font-bold text-stone-400">TGL</span> <span class="min-w-0 flex-1">@tgl($i->event_date) · {{ $i->event_time ?: '-' }}</span></p>
+                <div class="flex items-start gap-2">
+                    <span class="shrink-0 font-bold text-stone-400">LOK</span>
+                    @php $loc = trim((string) ($i->event_location ?? '')); @endphp
+                    <div class="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
+                        @if($loc !== '' && preg_match('~^https?://~i', $loc))
+                            <a href="{{ $loc }}" target="_blank" rel="noopener noreferrer" class="font-semibold text-amber-700 underline hover:text-amber-800">{{ $loc }} ↗</a>
+                        @else
+                            {{ $loc !== '' ? $loc : '-' }}
+                        @endif
+                    </div>
+                </div>
             </div>
-            <div class="mt-4 border-t border-stone-100 pt-3 text-xs text-stone-500">
+            <div class="mt-4 break-words border-t border-stone-100 pt-3 text-xs text-stone-500">
                 <span class="font-semibold text-stone-700">Tim:</span> {{ $i->team->map(fn($m)=>$m->user->name . ' (' . $m->role_label . ')')->join(', ') ?: 'Belum ditugaskan' }}
             </div>
             @if(auth()->user()->isAdmin())

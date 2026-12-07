@@ -36,4 +36,66 @@ class PublicController extends Controller
             'bookingWaUrl' => $bookingWaUrl,
         ]);
     }
+
+    public function sitemap()
+    {
+        $latestCostume = Costume::where('is_published', true)->max('updated_at');
+        $vendor = VendorProfile::first();
+        $lastmod = collect([$latestCostume, $vendor?->updated_at])
+            ->filter()
+            ->map(fn ($dt) => \Illuminate\Support\Carbon::parse($dt))
+            ->max()
+            ?->toAtomString() ?? now()->toAtomString();
+
+        $urls = [
+            [
+                'loc' => route('home'),
+                'lastmod' => $lastmod,
+                'changefreq' => 'weekly',
+                'priority' => '1.0',
+            ],
+            [
+                'loc' => route('booking.create'),
+                'lastmod' => $lastmod,
+                'changefreq' => 'monthly',
+                'priority' => '0.8',
+            ],
+        ];
+
+        return response()
+            ->view('public.sitemap', compact('urls'))
+            ->header('Content-Type', 'application/xml; charset=UTF-8');
+    }
+
+    public function robots()
+    {
+        $lines = [
+            'User-agent: *',
+            'Allow: /',
+            'Allow: /booking',
+            'Disallow: /login',
+            'Disallow: /dashboard',
+            'Disallow: /bookings',
+            'Disallow: /jadwal',
+            'Disallow: /invoices',
+            'Disallow: /payments',
+            'Disallow: /receipts',
+            'Disallow: /editor',
+            'Disallow: /packages',
+            'Disallow: /costumes',
+            'Disallow: /partners',
+            'Disallow: /freelance',
+            'Disallow: /accounting',
+            'Disallow: /vendor',
+            'Disallow: /aktivitas-tim',
+            'Disallow: /dokumen',
+            'Disallow: /kuitansi-tim',
+            'Disallow: /kuitansi-partner',
+            '',
+            'Sitemap: ' . url('/sitemap.xml'),
+        ];
+
+        return response(implode("\n", $lines) . "\n", 200)
+            ->header('Content-Type', 'text/plain; charset=UTF-8');
+    }
 }

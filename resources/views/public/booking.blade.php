@@ -1,9 +1,27 @@
+@php
+    $vendorName = $v->name ?? 'Cucuk Lampah';
+    $bookingTitle = 'Booking Jadwal Cucuk Lampah · ' . $vendorName;
+    $bookingDesc = 'Formulir pemesanan jadwal pertunjukan Cucuk Lampah dan tari adat Jawa ' . $vendorName
+        . ($v?->city ? ' (' . $v->city . ')' : '')
+        . '. Pilih tanggal acara, tokoh lakon, dan cek ketersediaan slot secara langsung.';
+    $bookingImage = $v?->photo_url ?: asset('images/logo-ij-art.png');
+@endphp
 <!doctype html>
 <html lang="id">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Form Booking · {{ $v->name ?? 'Cucuk Lampah' }}</title>
+    <title>{{ $bookingTitle }}</title>
+    <meta name="description" content="{{ $bookingDesc }}">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="{{ route('booking.create') }}">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="id_ID">
+    <meta property="og:site_name" content="{{ $vendorName }}">
+    <meta property="og:title" content="{{ $bookingTitle }}">
+    <meta property="og:description" content="{{ $bookingDesc }}">
+    <meta property="og:url" content="{{ route('booking.create') }}">
+    <meta property="og:image" content="{{ $bookingImage }}">
     @include('partials.styles')
 </head>
 <body class="relative min-h-screen bg-kraton-50 font-sans text-stone-800 antialiased">

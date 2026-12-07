@@ -1,10 +1,52 @@
+@php
+    $seoTitle = 'Jasa Cucuk Lampah & Tari Adat Jawa · ' . $v->name . ($v->city ? ' · ' . $v->city : '');
+    $seoCharacters = isset($costumes) && $costumes->isNotEmpty() ? $costumes->take(4)->pluck('name')->join(', ') : 'Gatotkaca, Anoman, Rama Sinta';
+    $seoDesc = 'Layanan jasa Cucuk Lampah dan seni tari tradisional Jawa profesional oleh ' . $v->name
+        . ($v->city ? ' (' . $v->city . ')' : '')
+        . '. Melayani kirab pengantin, panggih adat, dan penyambutan tamu agung dengan tokoh ' . $seoCharacters . '.';
+    $seoImage = $v?->photo_url ?: ($costumes->first()?->photo_url ?? null) ?: asset('images/logo-ij-art.png');
+    $seoSchema = array_filter([
+        '@context' => 'https://schema.org',
+        '@type' => 'PerformingGroup',
+        'name' => $v->name,
+        'description' => $seoDesc,
+        'url' => route('home'),
+        'image' => $seoImage,
+        'logo' => $v?->photo_url ?: asset('images/logo-ij-art.png'),
+        'telephone' => !empty($waNumber) ? '+' . $waNumber : null,
+        'email' => $v->email ?: null,
+        'address' => [
+            '@type' => 'PostalAddress',
+            'streetAddress' => $v->address ?: ($v->city ?: 'Ploso, Jombang'),
+            'addressLocality' => $v->city ?: 'Ploso, Jombang',
+            'addressCountry' => 'ID',
+        ],
+        'areaServed' => 'Jawa Timur, Indonesia',
+    ]);
+@endphp
 <!DOCTYPE html>
 <html lang="id" class="scroll-smooth">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Company Profile · Visi, Misi &amp; Katalog · {{ $v->name }}</title>
+    <title>{{ $seoTitle }}</title>
+    <meta name="description" content="{{ $seoDesc }}">
+    <meta name="keywords" content="cucuk lampah, jasa cucuk lampah, tari adat jawa, kirab pengantin jawa, wayang orang, {{ $seoCharacters }}, {{ $v->city ?: 'jombang' }}, {{ $v->name }}">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="{{ route('home') }}">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="id_ID">
+    <meta property="og:site_name" content="{{ $v->name }}">
+    <meta property="og:title" content="{{ $seoTitle }}">
+    <meta property="og:description" content="{{ $seoDesc }}">
+    <meta property="og:url" content="{{ route('home') }}">
+    <meta property="og:image" content="{{ $seoImage }}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ $seoTitle }}">
+    <meta name="twitter:description" content="{{ $seoDesc }}">
+    <meta name="twitter:image" content="{{ $seoImage }}">
     @include('partials.styles')
+    <script type="application/ld+json">@json($seoSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)</script>
     <style>
         @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
         @keyframes spinReverse { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }

@@ -499,4 +499,36 @@ class SystemFeaturesTest extends TestCase
         $third = Booking::where('client_name', 'Booking Tiga')->firstOrFail();
         $this->assertStringEndsWith('-003', $third->code);
     }
+
+    public function test_seo_tags_sitemap_robots_and_private_noindex(): void
+    {
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('<meta name="description"', false)
+            ->assertSee('<meta name="robots" content="index, follow">', false)
+            ->assertSee('<link rel="canonical"', false)
+            ->assertSee('property="og:title"', false)
+            ->assertSee('application/ld+json', false);
+
+        $this->get('/booking')
+            ->assertOk()
+            ->assertSee('<meta name="description"', false)
+            ->assertSee('<meta name="robots" content="index, follow">', false)
+            ->assertSee('<link rel="canonical"', false);
+
+        $this->get('/sitemap.xml')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/xml; charset=UTF-8')
+            ->assertSee('/booking');
+
+        $this->get('/robots.txt')
+            ->assertOk()
+            ->assertSee('Disallow: /dashboard')
+            ->assertSee('Disallow: /dokumen')
+            ->assertSee('/sitemap.xml');
+
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('<meta name="robots" content="noindex, nofollow">', false);
+    }
 }

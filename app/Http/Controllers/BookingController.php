@@ -176,11 +176,11 @@ class BookingController extends Controller
                 ->values()
             : collect();
         $availableJobsCount = $u->isEditor() ? EditorTask::availableForClaim(null, $u)->count() : 0;
-        $bookingEvents = Booking::with(['invoice' => fn ($q) => $q->with('partner')->withSum('payments', 'amount')])
+        $bookingEvents = Booking::with(['invoice' => fn ($q) => $q->with(['partner', 'team'])->withSum('payments', 'amount')])
             ->whereBetween('event_date', [$monthStart, $monthEnd])
             ->when($partnerFilter !== '', fn ($q) => $q->whereHas('invoice', fn ($i) => $i->where('partner_id', $partnerFilter)))
             ->get()
-            ->map(function (Booking $b) {
+            ->map(function (Booking $b) use ($u) {
                 $p = $b->invoice?->partner;
                 $partnerLabel = $p ? $p->name . ($p->type ? ' (' . $p->type . ')' : '') : ($b->team_vendor ?: null);
                 return (object) [
@@ -191,17 +191,18 @@ class BookingController extends Controller
                     'calendar_status' => $b->calendar_status,
                     'status_title' => $b->calendar_status === 'selesai_lunas' ? 'Selesai Acara & Lunas' : $b->payment_label,
                     'url' => route('bookings.show', $b),
+                    'my_roles' => $this->myCalendarRoles($b->invoice, $u->id),
                 ];
             });
 
         $invoiceEvents = Invoice::doesntHave('booking')
-            ->with('partner')
+            ->with(['partner', 'team'])
             ->withSum('payments', 'amount')
             ->whereNotNull('event_date')
             ->whereBetween('event_date', [$monthStart, $monthEnd])
             ->when($partnerFilter !== '', fn ($q) => $q->where('partner_id', $partnerFilter))
             ->get()
-            ->map(function (Invoice $inv) use ($isAdmin) {
+            ->map(function (Invoice $inv) use ($isAdmin, $u) {
                 $p = $inv->partner;
                 $partnerLabel = $p ? $p->name . ($p->type ? ' (' . $p->type . ')' : '') : null;
                 return (object) [
@@ -212,6 +213,7 @@ class BookingController extends Controller
                     'calendar_status' => $inv->schedule_status,
                     'status_title' => $inv->schedule_status === 'selesai_lunas' ? 'Selesai Acara & Lunas' : $inv->status_label,
                     'url' => $isAdmin ? route('invoices.show', $inv) : null,
+                    'my_roles' => $this->myCalendarRoles($inv, $u->id),
                 ];
             });
 
@@ -229,6 +231,32 @@ class BookingController extends Controller
         $partners = Partner::orderBy('name')->get(['id', 'name', 'type']);
 
         return view('bookings.index', compact('bookings', 'calendarBookings', 'start', 'calendarDays', 'month', 'dateFilter', 'partnerFilter', 'partners', 'dateManualInvoices', 'claimedJobs', 'availableJobsCount'));
+    }
+
+    /**
+     * Ambil daftar role penugasan user pada suatu invoice untuk highlight kalender.
+     */
+    private function myCalendarRoles(?Invoice $invoice, int $userId): array
+    {
+        if (!$invoice) {
+            return [];
+        }
+
+        return $invoice->team
+            ->where('user_id', $userId)
+            ->map(function ($member) {
+                if ($member->role === 'penari') {
+                    return 'penari';
+                }
+                if (in_array($member->role, ['konten', 'editor_foto', 'editor_video'], true)) {
+                    return 'konten';
+                }
+                return null;
+            })
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
     }
 
     public function pendingNotifications()

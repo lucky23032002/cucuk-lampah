@@ -767,4 +767,72 @@ class SystemFeaturesTest extends TestCase
         $this->actingAs($penariOnly)->put('/bookings/' . $booking->id, ['status' => 'diterima'])
             ->assertForbidden();
     }
+
+    public function test_calendar_highlights_assignment_dates_with_different_colors_for_penari_and_konten(): void
+    {
+        $admin = $this->adminUser();
+        $penariUser = User::create([
+            'name' => 'Penari Kalender',
+            'email' => 'penari.cal@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'penari',
+            'roles' => ['penari'],
+            'is_active' => true,
+        ]);
+        $kontenUser = User::create([
+            'name' => 'Konten Kalender',
+            'email' => 'konten.cal@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'konten',
+            'roles' => ['konten'],
+            'is_active' => true,
+        ]);
+
+        $datePenari = now()->startOfMonth()->addDays(2)->toDateString();
+        $dateKonten = now()->startOfMonth()->addDays(5)->toDateString();
+        $month = now()->format('Y-m');
+
+        $this->actingAs($admin)->post('/invoices', [
+            'invoice_date' => today()->toDateString(),
+            'client_name' => 'Event Tugas Penari',
+            'client_phone' => '081200001111',
+            'event_date' => $datePenari,
+            'event_time' => '09:00',
+            'event_location' => 'Pendopo 1',
+            'items' => [['description' => '1 tokoh - Gatotkaca', 'qty' => 1, 'price' => 500000]],
+            'team' => [['user_id' => $penariUser->id, 'fee' => 250000]],
+        ])->assertRedirect();
+
+        $this->actingAs($admin)->post('/invoices', [
+            'invoice_date' => today()->toDateString(),
+            'client_name' => 'Event Tugas Konten',
+            'client_phone' => '081200002222',
+            'event_date' => $dateKonten,
+            'event_time' => '13:00',
+            'event_location' => 'Pendopo 2',
+            'items' => [['description' => '1 tokoh - Gatotkaca', 'qty' => 1, 'price' => 500000]],
+        ])->assertRedirect();
+
+        $kontenInvoice = Invoice::where('client_name', 'Event Tugas Konten')->firstOrFail();
+        $kontenTask = EditorTask::where('invoice_id', $kontenInvoice->id)->firstOrFail();
+        $this->actingAs($kontenUser)->post('/editor/' . $kontenTask->id . '/claim')->assertRedirect();
+
+        // Penari melihat highlight biru (bg-blue-50/90) untuk tanggal penugasannya, tidak highlight ungu konten
+        $this->actingAs($penariUser)->get('/bookings?month=' . $month)
+            ->assertOk()
+            ->assertSee('Event Tugas Penari')
+            ->assertSee('bg-blue-50/90')
+            ->assertSee('Tanggal penugasan Penari Anda')
+            ->assertDontSee('bg-purple-50/90')
+            ->assertDontSee('Tanggal penugasan Konten Anda');
+
+        // Konten melihat highlight ungu (bg-purple-50/90) untuk tanggal penugasannya, tidak highlight biru penari
+        $this->actingAs($kontenUser)->get('/bookings?month=' . $month)
+            ->assertOk()
+            ->assertSee('Event Tugas Konten')
+            ->assertSee('bg-purple-50/90')
+            ->assertSee('Tanggal penugasan Konten Anda')
+            ->assertDontSee('bg-blue-50/90')
+            ->assertDontSee('Tanggal penugasan Penari Anda');
+    }
 }

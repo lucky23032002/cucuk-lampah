@@ -53,11 +53,14 @@
             </div>
         </div>
     </div>
-    <div class="mb-4 flex flex-wrap gap-4 text-xs font-medium text-stone-600">
+    <div class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium text-stone-600">
         <span class="inline-flex items-center gap-2"><i class="h-3 w-3 rounded-full bg-stone-400"></i> Booking saja / belum bayar</span>
         <span class="inline-flex items-center gap-2"><i class="h-3 w-3 rounded-full bg-amber-400"></i> DP / belum lunas</span>
         <span class="inline-flex items-center gap-2"><i class="h-3 w-3 rounded-full bg-emerald-500"></i> Lunas</span>
         <span class="inline-flex items-center gap-2"><i class="h-3 w-3 rounded-full bg-red-500"></i> Selesai acara &amp; lunas</span>
+        <span class="hidden h-3.5 w-px bg-stone-200 sm:inline-block"></span>
+        <span class="inline-flex items-center gap-2 font-semibold text-blue-800"><i class="h-3 w-3 rounded bg-blue-100 ring-2 ring-blue-500"></i> Tanggal Tugas Penari Saya</span>
+        <span class="inline-flex items-center gap-2 font-semibold text-purple-800"><i class="h-3 w-3 rounded bg-purple-100 ring-2 ring-purple-500"></i> Tanggal Tugas Konten Saya</span>
     </div>
     <div id="calendarGrid" class="grid grid-cols-7 overflow-hidden rounded-2xl border border-stone-200 text-center text-xs font-semibold">
         @foreach(['Sen','Sel','Rab','Kam','Jum','Sab','Min'] as $wd)
@@ -70,15 +73,37 @@
                 $inMonth = $day->month === $start->month;
                 $isToday = $dateKey === $todayKey;
                 $isSelected = $dateFilter === $dateKey;
+                $dayRoles = $dayBookings->flatMap(fn ($ev) => $ev->my_roles ?? [])->unique()->values()->all();
+                $hasPenari = in_array('penari', $dayRoles, true);
+                $hasKonten = in_array('konten', $dayRoles, true);
+
+                if ($hasPenari && $hasKonten) {
+                    $cellClass = 'bg-gradient-to-br from-blue-100/85 via-indigo-50/75 to-purple-100/85 hover:from-blue-100 hover:to-purple-100 ' . ($isSelected ? 'ring-2 ring-inset ring-stone-900' : 'ring-2 ring-inset ring-indigo-500');
+                } elseif ($hasPenari) {
+                    $cellClass = 'bg-blue-50/90 hover:bg-blue-100/75 ' . ($isSelected ? 'ring-2 ring-inset ring-stone-900' : 'ring-2 ring-inset ring-blue-500');
+                } elseif ($hasKonten) {
+                    $cellClass = 'bg-purple-50/90 hover:bg-purple-100/75 ' . ($isSelected ? 'ring-2 ring-inset ring-stone-900' : 'ring-2 ring-inset ring-purple-500');
+                } else {
+                    $cellClass = ($inMonth ? 'bg-white hover:bg-amber-50/35' : 'bg-stone-50/70 text-stone-300 hover:bg-stone-100/70') . ' ' . ($isSelected ? 'ring-2 ring-inset ring-stone-900 bg-amber-50/60' : ($isToday ? 'ring-2 ring-inset ring-amber-400 bg-amber-50/20' : ''));
+                }
+
                 $toggleUrl = route('bookings.index', array_filter([
                     'month' => $day->format('Y-m'),
                     'date' => $isSelected ? null : $dateKey,
                     'partner_id' => $partnerFilter ?: null,
                 ]));
             @endphp
-            <div data-date-url="{{ $toggleUrl }}" onclick="if(!event.target.closest('a')) window.filterBookingDate(this.dataset.dateUrl)" class="min-h-28 cursor-pointer border-t border-r border-stone-200/80 p-1.5 text-left transition {{ $inMonth ? 'bg-white hover:bg-amber-50/35' : 'bg-stone-50/70 text-stone-300 hover:bg-stone-100/70' }} {{ $isSelected ? 'ring-2 ring-inset ring-stone-900 bg-amber-50/60' : ($isToday ? 'ring-2 ring-inset ring-amber-400 bg-amber-50/20' : '') }}">
-                <div class="mb-1.5 flex items-center justify-between">
-                    <a href="{{ $toggleUrl }}" onclick="event.preventDefault(); window.filterBookingDate(this.href)" title="{{ $isSelected ? 'Klik lagi untuk menampilkan semua booking' : 'Tampilkan booking tanggal ' . $day->translatedFormat('d M Y') }}" class="inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold transition {{ $isSelected ? 'bg-stone-900 text-amber-300 shadow-sm' : ($isToday ? 'bg-amber-600 text-white' : 'hover:bg-stone-200/70') }}">{{ $day->day }}</a>
+            <div data-date-url="{{ $toggleUrl }}" onclick="if(!event.target.closest('a')) window.filterBookingDate(this.dataset.dateUrl)" class="min-h-28 cursor-pointer border-t border-r border-stone-200/80 p-1.5 text-left transition {{ $cellClass }}">
+                <div class="mb-1.5 flex flex-wrap items-center justify-between gap-1">
+                    <div class="flex flex-wrap items-center gap-1">
+                        <a href="{{ $toggleUrl }}" onclick="event.preventDefault(); window.filterBookingDate(this.href)" title="{{ $isSelected ? 'Klik lagi untuk menampilkan semua booking' : 'Tampilkan booking tanggal ' . $day->translatedFormat('d M Y') }}" class="inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold transition {{ $isSelected ? 'bg-stone-900 text-amber-300 shadow-sm' : ($isToday ? 'bg-amber-600 text-white' : 'hover:bg-stone-200/70') }}">{{ $day->day }}</a>
+                        @if($hasPenari)
+                            <span class="rounded bg-blue-600 px-1 py-0.5 text-[8px] font-extrabold uppercase tracking-tight text-white sm:px-1.5 sm:text-[9px]" title="Tanggal penugasan Penari Anda">Penari</span>
+                        @endif
+                        @if($hasKonten)
+                            <span class="rounded bg-purple-600 px-1 py-0.5 text-[8px] font-extrabold uppercase tracking-tight text-white sm:px-1.5 sm:text-[9px]" title="Tanggal penugasan Konten Anda">Konten</span>
+                        @endif
+                    </div>
                     @if($dayBookings->isNotEmpty())
                         <span class="text-[10px] font-bold {{ $isSelected ? 'text-stone-900' : 'text-stone-400' }}">{{ $dayBookings->count() }}</span>
                     @endif
@@ -91,17 +116,33 @@
                             'dp' => 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100',
                             default => 'bg-stone-100 text-stone-700 border-stone-200 hover:bg-stone-200',
                         };
+                        $evRoles = $b->my_roles ?? [];
+                        $evHasPenari = in_array('penari', $evRoles, true);
+                        $evHasKonten = in_array('konten', $evRoles, true);
+                        $roleAccent = $evHasPenari ? 'border-l-4 border-l-blue-600' : ($evHasKonten ? 'border-l-4 border-l-purple-600' : '');
                     @endphp
                     @if($b->url)
-                        <a href="{{ $b->url }}" title="{{ $b->client_name }} · {{ $b->status_title }}{{ $b->partner_label ? ' · Partner: ' . $b->partner_label : '' }}" class="mb-1 block rounded-lg border px-2 py-1 text-[10px] font-bold transition {{ $color }}">
+                        <a href="{{ $b->url }}" title="{{ $b->client_name }} · {{ $b->status_title }}{{ $b->partner_label ? ' · Partner: ' . $b->partner_label : '' }}{{ !empty($evRoles) ? ' · Tugas Anda: ' . collect($evRoles)->map(fn ($r) => ucfirst($r))->join(' & ') : '' }}" class="mb-1 block rounded-lg border px-2 py-1 text-[10px] font-bold transition {{ $color }} {{ $roleAccent }}">
                             <span class="block truncate">{{ $b->event_time ? $b->event_time.' ' : '' }}{{ $b->client_name }}</span>
+                            @if($evHasPenari || $evHasKonten)
+                                <span class="mt-0.5 flex flex-wrap gap-1">
+                                    @if($evHasPenari)<span class="rounded bg-blue-600 px-1 py-px text-[8px] font-extrabold text-white">Penari</span>@endif
+                                    @if($evHasKonten)<span class="rounded bg-purple-600 px-1 py-px text-[8px] font-extrabold text-white">Konten</span>@endif
+                                </span>
+                            @endif
                             @if($b->partner_label)
                                 <span class="block truncate text-[9px] font-semibold opacity-80">Partner: {{ $b->partner_label }}</span>
                             @endif
                         </a>
                     @else
-                        <div title="{{ $b->client_name }} · {{ $b->status_title }}{{ $b->partner_label ? ' · Partner: ' . $b->partner_label : '' }}" class="mb-1 block rounded-lg border px-2 py-1 text-[10px] font-bold {{ $color }}">
+                        <div title="{{ $b->client_name }} · {{ $b->status_title }}{{ $b->partner_label ? ' · Partner: ' . $b->partner_label : '' }}{{ !empty($evRoles) ? ' · Tugas Anda: ' . collect($evRoles)->map(fn ($r) => ucfirst($r))->join(' & ') : '' }}" class="mb-1 block rounded-lg border px-2 py-1 text-[10px] font-bold {{ $color }} {{ $roleAccent }}">
                             <span class="block truncate">{{ $b->event_time ? $b->event_time.' ' : '' }}{{ $b->client_name }}</span>
+                            @if($evHasPenari || $evHasKonten)
+                                <span class="mt-0.5 flex flex-wrap gap-1">
+                                    @if($evHasPenari)<span class="rounded bg-blue-600 px-1 py-px text-[8px] font-extrabold text-white">Penari</span>@endif
+                                    @if($evHasKonten)<span class="rounded bg-purple-600 px-1 py-px text-[8px] font-extrabold text-white">Konten</span>@endif
+                                </span>
+                            @endif
                             @if($b->partner_label)
                                 <span class="block truncate text-[9px] font-semibold opacity-80">Partner: {{ $b->partner_label }}</span>
                             @endif

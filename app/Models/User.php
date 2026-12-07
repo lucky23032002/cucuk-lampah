@@ -23,7 +23,7 @@ class User extends Authenticatable
     ];
     const ACCESS = [
         'owner'=>['*'],'admin'=>['*'],
-        'penari'=>['schedule','receipt_read'],
+        'penari'=>['schedule','booking_read','receipt_read'],
         'konten'=>['schedule','booking_read','receipt_read','editor'],
         'accounting'=>['schedule'],
         'editor_foto'=>['schedule','booking_read','receipt_read','editor'],'editor_video'=>['schedule','booking_read','receipt_read','editor'],

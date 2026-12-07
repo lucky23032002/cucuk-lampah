@@ -724,4 +724,47 @@ class SystemFeaturesTest extends TestCase
             'role' => 'konten',
         ]);
     }
+
+    public function test_penari_only_role_sees_booking_masuk_menu_and_read_only_pages(): void
+    {
+        $penariOnly = User::create([
+            'name' => 'Ani Penari Murni',
+            'email' => 'ani.penari@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'penari',
+            'roles' => ['penari'],
+            'is_active' => true,
+        ]);
+
+        $this->post('/booking', [
+            'client_name' => 'Acara Untuk Dilihat Penari',
+            'client_phone' => '081233334444',
+            'event_date' => now()->addDays(10)->toDateString(),
+            'event_time' => '10:00',
+            'event_location' => 'Balai Kota',
+            'package_price' => 1000000,
+            'dp_amount' => 500000,
+            'payment_choice' => 'dp',
+        ])->assertRedirect();
+
+        $booking = Booking::where('client_name', 'Acara Untuk Dilihat Penari')->firstOrFail();
+
+        $this->actingAs($penariOnly)->get('/dashboard')
+            ->assertOk()
+            ->assertSee('Booking Masuk');
+
+        $this->actingAs($penariOnly)->get('/bookings')
+            ->assertOk()
+            ->assertSee('Hanya Lihat (Informasi)')
+            ->assertSee('Acara Untuk Dilihat Penari')
+            ->assertDontSee('Job Konten yang Diambil');
+
+        $this->actingAs($penariOnly)->get('/bookings/' . $booking->id)
+            ->assertOk()
+            ->assertSee('Acara Untuk Dilihat Penari')
+            ->assertDontSee('Verifikasi Booking &amp; Pembayaran');
+
+        $this->actingAs($penariOnly)->put('/bookings/' . $booking->id, ['status' => 'diterima'])
+            ->assertForbidden();
+    }
 }

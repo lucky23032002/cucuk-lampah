@@ -37,7 +37,7 @@ class EditorTask extends BaseModel
         return $handle !== '' ? 'https://instagram.com/' . $handle : null;
     }
 
-    public static function availableForClaim(?string $search = null): Collection
+    public static function availableForClaim(?string $search = null, ?User $forUser = null): Collection
     {
         return static::with(['invoice.team.user', 'invoice.package', 'invoice.booking'])
             ->whereHas('invoice', fn ($i) => $i->scheduled()
@@ -45,6 +45,7 @@ class EditorTask extends BaseModel
                 ->whereDate('event_date', '>=', today())
             )
             ->whereDoesntHave('invoice.team', fn ($t) => $t->where('role', 'konten'))
+            ->when($forUser, fn ($q) => $q->whereDoesntHave('invoice.team', fn ($t) => $t->where('user_id', $forUser->id)))
             ->when($search, fn ($q, $s) => $q->whereHas('invoice', fn ($i) => $i
                 ->where('client_name', 'like', "%{$s}%")
                 ->orWhere('number', 'like', "%{$s}%")

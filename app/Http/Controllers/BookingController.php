@@ -169,13 +169,13 @@ class BookingController extends Controller
         $isAdmin = $u->isAdmin();
         $claimedJobs = $u->isEditor()
             ? EditorTask::with(['invoice.partner', 'invoice.package', 'invoice.booking', 'invoice.team.user'])
-                ->whereHas('invoice.team', fn ($t) => $t->where('user_id', $u->id))
+                ->whereHas('invoice.team', fn ($t) => $t->where('user_id', $u->id)->where('role', 'konten'))
                 ->latest('id')
                 ->get()
                 ->sortBy(fn (EditorTask $t) => ($t->invoice?->event_date?->format('Y-m-d') ?? '9999-12-31') . ' ' . trim((string) ($t->invoice?->event_time ?? '')))
                 ->values()
             : collect();
-        $availableJobsCount = $u->isEditor() ? EditorTask::availableForClaim()->count() : 0;
+        $availableJobsCount = $u->isEditor() ? EditorTask::availableForClaim(null, $u)->count() : 0;
         $bookingEvents = Booking::with(['invoice' => fn ($q) => $q->with('partner')->withSum('payments', 'amount')])
             ->whereBetween('event_date', [$monthStart, $monthEnd])
             ->when($partnerFilter !== '', fn ($q) => $q->whereHas('invoice', fn ($i) => $i->where('partner_id', $partnerFilter)))

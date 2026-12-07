@@ -21,7 +21,7 @@ class EditorController extends Controller
             ->latest('id')
             ->get();
 
-        $availableTasks = EditorTask::availableForClaim($r->q);
+        $availableTasks = EditorTask::availableForClaim($r->q, $u);
 
         return view('editor.index', compact('tasks', 'availableTasks', 'tab', 'isManager'));
     }
@@ -39,6 +39,9 @@ class EditorController extends Controller
         }
 
         $claimed = DB::transaction(function () use ($invoice, $u) {
+            if ($invoice->team()->where('user_id', $u->id)->where('role', '!=', 'konten')->exists()) {
+                return 'assigned_other';
+            }
             if ($invoice->team()->where('role', 'konten')->exists()) {
                 return 'taken';
             }
@@ -53,6 +56,10 @@ class EditorController extends Controller
             ]);
             return 'ok';
         });
+
+        if ($claimed === 'assigned_other') {
+            return back()->withErrors('Anda sudah ditugaskan pada acara ini sebagai tim penari/lainnya sehingga tidak dapat mengambil job konten.');
+        }
 
         if ($claimed === 'taken') {
             return back()->withErrors('Job ini sudah diambil oleh tim konten lain.');

@@ -648,4 +648,80 @@ class SystemFeaturesTest extends TestCase
             ->assertOk()
             ->assertDontSee('Buka Google Maps');
     }
+
+    public function test_dual_role_penari_konten_assigned_as_penari_cannot_see_or_claim_that_event_content_job(): void
+    {
+        $admin = $this->adminUser();
+        $dualUser = User::create([
+            'name' => 'Sari Penari Konten',
+            'email' => 'sari.dual@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'penari',
+            'roles' => ['penari', 'konten'],
+            'is_active' => true,
+        ]);
+        $kontenOnly = User::create([
+            'name' => 'Dedi Konten Murni',
+            'email' => 'dedi.konten@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'konten',
+            'roles' => ['konten'],
+            'is_active' => true,
+        ]);
+
+        // Invoice A: dualUser ditugaskan sebagai penari
+        $this->actingAs($admin)->post('/invoices', [
+            'invoice_date' => today()->toDateString(),
+            'client_name' => 'Acara Penari Saja',
+            'client_phone' => '081255550001',
+            'event_date' => now()->addDays(6)->toDateString(),
+            'event_time' => '09:00',
+            'event_location' => 'Pendopo A',
+            'items' => [['description' => '1 tokoh - Gatotkaca', 'qty' => 1, 'price' => 600000]],
+            'team' => [
+                ['user_id' => $dualUser->id, 'fee' => 300000],
+            ],
+        ])->assertRedirect();
+
+        // Invoice B: dualUser tidak ditugaskan sama sekali (boleh diambil job kontennya)
+        $this->actingAs($admin)->post('/invoices', [
+            'invoice_date' => today()->toDateString(),
+            'client_name' => 'Acara Terbuka Konten',
+            'client_phone' => '081255550002',
+            'event_date' => now()->addDays(7)->toDateString(),
+            'event_time' => '13:00',
+            'event_location' => 'Pendopo B',
+            'items' => [['description' => '1 tokoh - Gatotkaca', 'qty' => 1, 'price' => 600000]],
+        ])->assertRedirect();
+
+        $invoiceA = Invoice::where('client_name', 'Acara Penari Saja')->firstOrFail();
+        $taskA = EditorTask::where('invoice_id', $invoiceA->id)->firstOrFail();
+
+        // Di /bookings milik dualUser, Acara Penari Saja tidak muncul di Job Konten yang Diambil & tersedia hanya 1 job (Invoice B)
+        $this->actingAs($dualUser)->get('/bookings')
+            ->assertOk()
+            ->assertDontSee('Acara Penari Saja')
+            ->assertSee('0 job')
+            ->assertSee('Ambil Job Tersedia (1)');
+
+        // Di /editor?tab=available, Acara Penari Saja tidak tampil bagi dualUser, tapi tampil bagi kontenOnly
+        $this->actingAs($dualUser)->get('/editor?tab=available')
+            ->assertOk()
+            ->assertDontSee('Acara Penari Saja')
+            ->assertSee('Acara Terbuka Konten');
+
+        $this->actingAs($kontenOnly)->get('/editor?tab=available')
+            ->assertOk()
+            ->assertSee('Acara Penari Saja')
+            ->assertSee('Acara Terbuka Konten');
+
+        // Jika dualUser mencoba claim langsung endpoint, ditolak & tidak menambah role konten
+        $this->actingAs($dualUser)->post('/editor/' . $taskA->id . '/claim')
+            ->assertSessionHasErrors();
+        $this->assertDatabaseMissing('invoice_team', [
+            'invoice_id' => $invoiceA->id,
+            'user_id' => $dualUser->id,
+            'role' => 'konten',
+        ]);
+    }
 }

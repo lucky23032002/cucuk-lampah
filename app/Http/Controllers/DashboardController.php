@@ -149,7 +149,7 @@ class DashboardController extends Controller
                 ->whereHas('invoice.team', fn ($q) => $q->where('user_id', $u->id)->where('role', 'konten'))
                 ->where(fn ($q) => $q->where('photo_status', '!=', 'selesai')->orWhere('video_status', '!=', 'selesai'))
                 ->get();
-            $data['availableEditorTasksCount'] = EditorTask::availableForClaim()->count();
+            $data['availableEditorTasksCount'] = EditorTask::availableForClaim(null, $u)->count();
         }
         return view('dashboard', $data);
     }

@@ -33,6 +33,7 @@
     <meta name="description" content="{{ $seoDesc }}">
     <meta name="keywords" content="cucuk lampah, jasa cucuk lampah, tari adat jawa, kirab pengantin jawa, wayang orang, {{ $seoCharacters }}, {{ $v->city ?: 'jombang' }}, {{ $v->name }}">
     <meta name="robots" content="index, follow">
+    <meta name="google-site-verification" content="AP-9I9yfK-Vwsb5pCHxAEYqEyzTk8rXMpDwJFpmVu6Y" />
     <link rel="canonical" href="{{ route('home') }}">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="id_ID">

@@ -101,11 +101,16 @@ class EditorController extends Controller
         $s = implode(',', array_keys(EditorTask::STATUS));
         $data = $r->validate([
             'link_foto' => 'nullable|url|max:500', 'link_video' => 'nullable|url|max:500',
-            'foto_file' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf,zip|max:20480',
-            'video_file' => 'nullable|file|mimes:mp4,mov,webm,zip|max:102400',
+            'foto_file' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
+            'video_file' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
             'photo_status' => "required|in:$s", 'video_status' => "required|in:$s", 'deadline' => 'nullable|date', 'notes' => 'nullable|string',
             'vendor_ig' => 'nullable|array',
             'vendor_ig.*' => 'nullable|string|max:150',
+        ], [
+            'foto_file.image' => 'Screenshot upload IG foto harus berupa gambar (JPG, PNG, atau WEBP).',
+            'foto_file.mimes' => 'Screenshot upload IG foto harus berformat JPG, JPEG, PNG, atau WEBP.',
+            'video_file.image' => 'Screenshot upload IG video harus berupa gambar (JPG, PNG, atau WEBP).',
+            'video_file.mimes' => 'Screenshot upload IG video harus berformat JPG, JPEG, PNG, atau WEBP.',
         ]);
         $vendorIg = collect($r->input('vendor_ig', []))
             ->only(array_keys(EditorTask::VENDOR_IG_FIELDS))

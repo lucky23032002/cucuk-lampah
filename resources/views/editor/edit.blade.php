@@ -14,9 +14,33 @@
         @endif
     </div>
     <x-field name="link_foto" label="Link Google Drive — Foto" type="url" :value="$task->link_foto" />
-    <label class="grid gap-1 text-sm">Upload file foto / bukti hasil konten<input type="file" name="foto_file" accept=".jpg,.jpeg,.png,.webp,.pdf,.zip" class="field">@if($task->foto_file)<a class="text-amber-700 underline" target="_blank" href="{{ asset('storage/'.$task->foto_file) }}">Lihat file foto saat ini</a>@endif</label>
-    <label class="grid gap-1 text-sm">Upload file video / bukti hasil konten<input type="file" name="video_file" accept=".mp4,.mov,.webm,.zip" class="field">@if($task->video_file)<a class="text-amber-700 underline" target="_blank" href="{{ asset('storage/'.$task->video_file) }}">Lihat file video saat ini</a>@endif</label>
+    <div class="grid gap-1.5 text-sm">
+        <label for="foto_file" class="font-medium text-stone-700">Upload SS (Screenshot) Foto Sudah Up di IG</label>
+        <input id="foto_file" type="file" name="foto_file" accept=".jpg,.jpeg,.png,.webp" class="field">
+        <p class="text-xs text-stone-400">Unggah screenshot bukti postingan/story foto sudah naik di Instagram (JPG, PNG, WEBP · maks. 10 MB).</p>
+        @if($task->foto_file)
+            <div class="mt-1 flex items-center gap-3">
+                <a href="{{ asset('storage/'.$task->foto_file) }}" target="_blank" class="block h-14 w-14 overflow-hidden rounded-lg border border-stone-200 bg-stone-50">
+                    <img src="{{ asset('storage/'.$task->foto_file) }}" alt="SS IG Foto" class="h-full w-full object-cover">
+                </a>
+                <a class="text-xs font-semibold text-amber-700 underline" target="_blank" href="{{ asset('storage/'.$task->foto_file) }}">Lihat SS IG foto saat ini ↗</a>
+            </div>
+        @endif
+    </div>
     <x-field name="link_video" label="Link Google Drive — Video" type="url" :value="$task->link_video" />
+    <div class="grid gap-1.5 text-sm">
+        <label for="video_file" class="font-medium text-stone-700">Upload SS (Screenshot) Video Sudah Up di IG</label>
+        <input id="video_file" type="file" name="video_file" accept=".jpg,.jpeg,.png,.webp" class="field">
+        <p class="text-xs text-stone-400">Unggah screenshot bukti Reels/postingan video sudah naik di Instagram (JPG, PNG, WEBP · maks. 10 MB).</p>
+        @if($task->video_file)
+            <div class="mt-1 flex items-center gap-3">
+                <a href="{{ asset('storage/'.$task->video_file) }}" target="_blank" class="block h-14 w-14 overflow-hidden rounded-lg border border-stone-200 bg-stone-50">
+                    <img src="{{ asset('storage/'.$task->video_file) }}" alt="SS IG Video" class="h-full w-full object-cover">
+                </a>
+                <a class="text-xs font-semibold text-amber-700 underline" target="_blank" href="{{ asset('storage/'.$task->video_file) }}">Lihat SS IG video saat ini ↗</a>
+            </div>
+        @endif
+    </div>
     <div class="grid gap-4 sm:grid-cols-3">
         <x-field name="photo_status" label="Status Foto" type="select" :options="\App\Models\EditorTask::STATUS" :value="$task->photo_status" required />
         <x-field name="video_status" label="Status Video" type="select" :options="\App\Models\EditorTask::STATUS" :value="$task->video_status" required />

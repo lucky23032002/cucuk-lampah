@@ -95,11 +95,13 @@
                         <p class="mb-1 text-xs font-bold text-stone-600">📷 Foto</p>
                         <span class="badge {{ $st[$t->photo_status] }}">{{ $t->photo_status }}</span>
                         @if($t->link_foto)<a href="{{ $t->link_foto }}" target="_blank" class="mt-1.5 block truncate text-xs font-semibold text-amber-700 hover:underline">Buka Drive ↗</a>@endif
+                        @if($t->foto_file)<a href="{{ asset('storage/'.$t->foto_file) }}" target="_blank" class="mt-1 block truncate text-xs font-semibold text-emerald-700 hover:underline">SS IG Foto ↗</a>@endif
                     </div>
                     <div class="rounded-xl bg-kraton-50 p-3">
                         <p class="mb-1 text-xs font-bold text-stone-600">🎬 Video</p>
                         <span class="badge {{ $st[$t->video_status] }}">{{ $t->video_status }}</span>
                         @if($t->link_video)<a href="{{ $t->link_video }}" target="_blank" class="mt-1.5 block truncate text-xs font-semibold text-amber-700 hover:underline">Buka Drive ↗</a>@endif
+                        @if($t->video_file)<a href="{{ asset('storage/'.$t->video_file) }}" target="_blank" class="mt-1 block truncate text-xs font-semibold text-emerald-700 hover:underline">SS IG Video ↗</a>@endif
                     </div>
                 </div>
                 @if($t->deadline)<p class="mt-3 text-xs {{ $t->deadline->isPast() ? 'font-bold text-red-600' : 'text-stone-500' }}">Deadline: @tgl($t->deadline)</p>@endif

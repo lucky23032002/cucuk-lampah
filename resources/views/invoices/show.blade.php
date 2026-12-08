@@ -196,8 +196,8 @@
 
         <div class="card p-4 sm:p-5"><h2 class="h2 mb-2">Hasil Editing</h2>
             @php $t = $invoice->editorTask; @endphp
-            <p class="break-words text-sm">📷 Foto: <b>{{ $t?->photo_status }}</b> @if($t?->link_foto)· <a class="font-semibold text-amber-700" target="_blank" href="{{ $t->link_foto }}">Drive ↗</a>@endif @if($t?->foto_file)· <a class="font-semibold text-amber-700" target="_blank" href="{{ asset('storage/'.$t->foto_file) }}">File foto ↗</a>@endif</p>
-            <p class="mt-1 break-words text-sm">🎬 Video: <b>{{ $t?->video_status }}</b> @if($t?->link_video)· <a class="font-semibold text-amber-700" target="_blank" href="{{ $t->link_video }}">Drive ↗</a>@endif @if($t?->video_file)· <a class="font-semibold text-amber-700" target="_blank" href="{{ asset('storage/'.$t->video_file) }}">File video ↗</a>@endif</p>
+            <p class="break-words text-sm">📷 Foto: <b>{{ $t?->photo_status }}</b> @if($t?->link_foto)· <a class="font-semibold text-amber-700" target="_blank" href="{{ $t->link_foto }}">Drive ↗</a>@endif @if($t?->foto_file)· <a class="font-semibold text-amber-700" target="_blank" href="{{ asset('storage/'.$t->foto_file) }}">SS IG Foto ↗</a>@endif</p>
+            <p class="mt-1 break-words text-sm">🎬 Video: <b>{{ $t?->video_status }}</b> @if($t?->link_video)· <a class="font-semibold text-amber-700" target="_blank" href="{{ $t->link_video }}">Drive ↗</a>@endif @if($t?->video_file)· <a class="font-semibold text-amber-700" target="_blank" href="{{ asset('storage/'.$t->video_file) }}">SS IG Video ↗</a>@endif</p>
             @if($t && auth()->user()->canAccess('editor'))<a href="{{ route('editor.edit', $t) }}" class="btn btn-ghost btn-sm mt-2.5">Update</a>@endif
         </div>
         @if($invoice->notes)<div class="card p-4 sm:p-5"><h2 class="h2 mb-2">Catatan</h2><p class="break-words whitespace-pre-line text-sm text-stone-600">{{ $invoice->notes }}</p></div>@endif

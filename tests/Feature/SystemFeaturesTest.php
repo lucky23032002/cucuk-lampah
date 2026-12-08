@@ -1029,4 +1029,62 @@ class SystemFeaturesTest extends TestCase
             ->assertSee('Penampilan sangat rapi, sakral, dan tepat waktu!')
             ->assertSee('Mempelai Nanda');
     }
+
+    public function test_editor_accepts_ig_upload_screenshots_for_both_foto_and_video(): void
+    {
+        Storage::fake('public');
+        $admin = $this->adminUser();
+        $creator = User::create([
+            'name' => 'Rafi Konten',
+            'email' => 'rafi.ss@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'konten',
+            'roles' => ['konten'],
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)->post('/invoices', [
+            'invoice_date' => today()->toDateString(),
+            'client_name' => 'Acara Upload SS IG',
+            'event_date' => now()->addDays(4)->toDateString(),
+            'event_time' => '10:00',
+            'event_location' => 'Pendopo',
+            'items' => [['description' => '1 tokoh - Gatotkaca', 'qty' => 1, 'price' => 500000]],
+        ])->assertRedirect();
+
+        $invoice = Invoice::where('client_name', 'Acara Upload SS IG')->firstOrFail();
+        $task = EditorTask::where('invoice_id', $invoice->id)->firstOrFail();
+        $this->actingAs($creator)->post('/editor/' . $task->id . '/claim')->assertRedirect();
+
+        $this->actingAs($creator)->get('/editor/' . $task->id . '/edit')
+            ->assertOk()
+            ->assertSee('Upload SS (Screenshot) Foto Sudah Up di IG')
+            ->assertSee('Upload SS (Screenshot) Video Sudah Up di IG');
+
+        // Upload file non-gambar ditolak
+        $this->actingAs($creator)->put('/editor/' . $task->id, [
+            'photo_status' => 'selesai',
+            'video_status' => 'selesai',
+            'video_file' => UploadedFile::fake()->create('clip.mp4', 500, 'video/mp4'),
+        ])->assertSessionHasErrors('video_file');
+
+        // Upload screenshot gambar (JPG/PNG) untuk foto & video IG diterima
+        $this->actingAs($creator)->put('/editor/' . $task->id, [
+            'photo_status' => 'selesai',
+            'video_status' => 'selesai',
+            'foto_file' => UploadedFile::fake()->image('ss-foto-ig.png'),
+            'video_file' => UploadedFile::fake()->image('ss-video-ig.jpg'),
+        ])->assertRedirect('/editor');
+
+        $task->refresh();
+        $this->assertNotNull($task->foto_file);
+        $this->assertNotNull($task->video_file);
+        Storage::disk('public')->assertExists($task->foto_file);
+        Storage::disk('public')->assertExists($task->video_file);
+
+        $this->actingAs($admin)->get('/invoices/' . $invoice->id)
+            ->assertOk()
+            ->assertSee('SS IG Foto')
+            ->assertSee('SS IG Video');
+    }
 }

@@ -44,7 +44,7 @@
                     <input id="event_time" name="event_time" x-model="eventTime" value="{{ $eventTimeVal }}" type="{{ $isStandardTime ? 'time' : 'text' }}" placeholder="Mis. 09:00" class="input">
                 </div>
 
-                <div x-show="conflictMessage" x-cloak class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700 sm:col-span-2" x-text="conflictMessage"></div>
+                <div x-show="conflictMessage" x-cloak class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900 sm:col-span-2" x-text="conflictMessage"></div>
 
                 <div class="sm:col-span-2">
                     <label class="label" for="event_location">Lokasi acara</label>
@@ -252,13 +252,24 @@
                         <div class="grid grid-cols-12 items-center gap-2">
                             <select :name="`team[${i}][user_id]`" x-model="m.user_id" class="input mt-0 col-span-12 sm:col-span-7" required>
                                 <option value="">Pilih penari…</option>
-                                @foreach($staff as $s)<option value="{{ $s->id }}">{{ $s->name }} — {{ $s->role_label }}</option>@endforeach
+                                @foreach($staff as $s)
+                                    <option value="{{ $s->id }}" :disabled="isTeamMemberBusy({{ $s->id }})" x-text="teamOptionLabel({{ $s->id }}, @js($s->name . ' — ' . $s->role_label))"></option>
+                                @endforeach
                             </select>
                             <input :name="`team[${i}][fee]`" type="hidden" :value="Number(m.fee) || 0">
                             <input type="text" inputmode="numeric" x-rupiah="m.fee" placeholder="Honor (Rp)" class="input mt-0 col-span-10 sm:col-span-4 font-bold">
                             <button type="button" @click="team.splice(i, 1)" class="col-span-2 rounded-lg py-2 text-center text-red-500 transition hover:bg-red-50 sm:col-span-1" title="Hapus penari">✕</button>
                         </div>
                     </template>
+                </div>
+
+                <div x-show="teamConflictMessages.length" x-cloak class="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+                    <p class="font-bold">Penari bentrok dengan jadwal lain pada tanggal &amp; jam ini:</p>
+                    <ul class="mt-1 list-disc pl-4">
+                        <template x-for="(msg, idx) in teamConflictMessages" :key="idx">
+                            <li x-text="msg"></li>
+                        </template>
+                    </ul>
                 </div>
 
                 @if(isset($kontenTeam) && $kontenTeam->isNotEmpty())
@@ -395,6 +406,7 @@ function invoiceForm(init) {
         paymentChoice: init.payment_choice || 'belum',
         dpAmount: Number(init.dp_amount || 0),
         bookedSlots: init.booked_slots || [],
+        busyTeamSlots: init.busy_team_slots || [],
         eventDate: @json(old('event_date', $invoice->event_date?->format('Y-m-d') ?? now()->format('Y-m-d'))),
         eventTime: @json((string) ($eventTimeVal ?? '')),
 
@@ -453,7 +465,32 @@ function invoiceForm(init) {
             });
             if (!conflict) return '';
             const times = matches.map(s => s.time || 'Jam fleksibel').join(', ');
-            return '⚠ Tanggal ' + this.eventDate + ' sudah memiliki jadwal terkonfirmasi (' + times + '). Pastikan tidak bentrok.';
+            return '⚠ Peringatan: Tanggal ' + this.eventDate + ' sudah memiliki jadwal terkonfirmasi (' + times + '). Pastikan tim penari yang ditugaskan berbeda.';
+        },
+        busyEntryFor(userId) {
+            if (!this.eventDate || !userId) return null;
+            const norm = t => String(t || '').trim().replace(/\./g, ':').toLowerCase();
+            const t = norm(this.eventTime);
+            return this.busyTeamSlots.find(s => {
+                if (String(s.user_id) !== String(userId) || s.date !== this.eventDate) return false;
+                const st = norm(s.time);
+                return st === '' || t === '' || st === t;
+            }) || null;
+        },
+        isTeamMemberBusy(userId) {
+            return !!this.busyEntryFor(userId);
+        },
+        teamOptionLabel(userId, baseLabel) {
+            const busy = this.busyEntryFor(userId);
+            return busy ? `${baseLabel} (Sudah bertugas: ${busy.label})` : baseLabel;
+        },
+        get teamConflictMessages() {
+            return this.team
+                .map(m => {
+                    const busy = this.busyEntryFor(m.user_id);
+                    return busy ? `Penari terpilih sudah bertugas di ${busy.label}.` : null;
+                })
+                .filter(Boolean);
         },
         rp(n) {
             return 'Rp ' + new Intl.NumberFormat('id-ID').format(Number(n) || 0);

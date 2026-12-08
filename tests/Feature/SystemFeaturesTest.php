@@ -26,7 +26,7 @@ class SystemFeaturesTest extends TestCase
         ]);
     }
 
-    public function test_schedule_conflict_blocks_double_booking_on_same_date_and_time(): void
+    public function test_same_date_and_time_booking_is_allowed_with_warning_for_multiple_teams(): void
     {
         $admin = $this->adminUser();
         $date = now()->addDays(14)->toDateString();
@@ -42,30 +42,98 @@ class SystemFeaturesTest extends TestCase
             'payment_choice' => 'dp',
         ])->assertRedirect();
 
-        $first = Booking::firstOrFail();
+        $first = Booking::where('client_name', 'Acara Pertama')->firstOrFail();
         $this->actingAs($admin)->put('/bookings/' . $first->id, ['status' => 'diterima'])->assertRedirect();
 
-        // Booking di tanggal dan jam yang sama ditolak karena bentrok
+        // Booking di tanggal dan jam yang sama sekarang DIPERBOLEHKAN (hanya peringatan)
         $this->post('/booking', [
-            'client_name' => 'Acara Kedua Bentrok',
+            'client_name' => 'Acara Kedua Jam Sama',
             'client_phone' => '081200000002',
             'event_date' => $date,
             'event_time' => '09:00',
             'event_location' => 'Gedung B',
             'package_price' => 1000000,
             'payment_choice' => 'booking',
-        ])->assertSessionHasErrors('event_date');
+        ])->assertSessionHasNoErrors()
+            ->assertSessionHas('booking_warning');
 
-        // Jam berbeda di tanggal yang sama diperbolehkan
-        $this->post('/booking', [
-            'client_name' => 'Acara Sore Aman',
-            'client_phone' => '081200000003',
+        $second = Booking::where('client_name', 'Acara Kedua Jam Sama')->firstOrFail();
+        $this->actingAs($admin)->get('/bookings/' . $second->id)
+            ->assertOk()
+            ->assertSee('Peringatan Jadwal Bersamaan');
+
+        // Admin juga bisa menerima booking jam sama tanpa error blokir
+        $this->actingAs($admin)->put('/bookings/' . $second->id, ['status' => 'diterima'])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+        $this->assertSame('diterima', $second->fresh()->status);
+    }
+
+    public function test_team_member_cannot_be_assigned_at_same_date_and_time_while_different_time_is_allowed(): void
+    {
+        $admin = $this->adminUser();
+        $date = now()->addDays(15)->toDateString();
+
+        $penariA = User::create([
+            'name' => 'Penari Tim A',
+            'email' => 'tim.a@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'penari',
+            'roles' => ['penari'],
+            'is_active' => true,
+        ]);
+        $penariB = User::create([
+            'name' => 'Penari Tim B',
+            'email' => 'tim.b@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'penari',
+            'roles' => ['penari'],
+            'is_active' => true,
+        ]);
+
+        // Invoice 1 jam 09:00 dengan Penari Tim A -> berhasil
+        $this->actingAs($admin)->post('/invoices', [
+            'invoice_date' => today()->toDateString(),
+            'client_name' => 'Acara Pagi 1',
+            'event_date' => $date,
+            'event_time' => '09:00',
+            'event_location' => 'Gedung 1',
+            'items' => [['description' => '1 tokoh - Gatotkaca', 'qty' => 1, 'price' => 500000]],
+            'team' => [['user_id' => $penariA->id, 'fee' => 250000]],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        // Invoice 2 di tanggal & jam sama (09:00) dengan Penari Tim B -> berhasil
+        $this->actingAs($admin)->post('/invoices', [
+            'invoice_date' => today()->toDateString(),
+            'client_name' => 'Acara Pagi 2 Tim B',
+            'event_date' => $date,
+            'event_time' => '09:00',
+            'event_location' => 'Gedung 2',
+            'items' => [['description' => '1 tokoh - Gatotkaca', 'qty' => 1, 'price' => 500000]],
+            'team' => [['user_id' => $penariB->id, 'fee' => 250000]],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        // Invoice 3 di tanggal & jam sama (09:00) mencoba menugaskan Penari Tim A lagi -> DITOLAK
+        $this->actingAs($admin)->post('/invoices', [
+            'invoice_date' => today()->toDateString(),
+            'client_name' => 'Acara Pagi 3 Bentrok Tim A',
+            'event_date' => $date,
+            'event_time' => '09:00',
+            'event_location' => 'Gedung 3',
+            'items' => [['description' => '1 tokoh - Gatotkaca', 'qty' => 1, 'price' => 500000]],
+            'team' => [['user_id' => $penariA->id, 'fee' => 250000]],
+        ])->assertSessionHasErrors('team');
+
+        // Invoice 4 di tanggal sama tapi jam berbeda (16:00) dengan Penari Tim A -> berhasil
+        $this->actingAs($admin)->post('/invoices', [
+            'invoice_date' => today()->toDateString(),
+            'client_name' => 'Acara Sore Tim A',
             'event_date' => $date,
             'event_time' => '16:00',
-            'event_location' => 'Gedung C',
-            'package_price' => 1000000,
-            'payment_choice' => 'booking',
-        ])->assertSessionHasNoErrors();
+            'event_location' => 'Gedung 4',
+            'items' => [['description' => '1 tokoh - Gatotkaca', 'qty' => 1, 'price' => 500000]],
+            'team' => [['user_id' => $penariA->id, 'fee' => 250000]],
+        ])->assertRedirect()->assertSessionHasNoErrors();
     }
 
     public function test_deleting_invoice_removes_linked_booking_without_leaving_orphan(): void

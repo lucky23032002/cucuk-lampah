@@ -43,11 +43,7 @@ class BookingController extends Controller
             'proof' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
         ]);
 
-        if ($this->hasScheduleConflict($d['event_date'], $d['event_time'] ?? null)) {
-            return back()->withErrors([
-                'event_date' => 'Jadwal pada tanggal' . (!empty($d['event_time']) ? ' dan jam' : '') . ' tersebut sudah terisi. Silakan pilih tanggal atau jam lain.',
-            ])->withInput();
-        }
+        $hasConflict = $this->hasScheduleConflict($d['event_date'], $d['event_time'] ?? null);
 
         $package = !empty($d['package_id']) ? Package::find($d['package_id']) : null;
         $total = (int) $d['package_price'];
@@ -131,7 +127,12 @@ class BookingController extends Controller
             Booking::create($bookingPayload);
         });
 
-        return redirect()->route('booking.create')->with('booking_success', $code);
+        $redirect = redirect()->route('booking.create')->with('booking_success', $code);
+        if ($hasConflict) {
+            $redirect->with('booking_warning', 'Catatan: Terdapat jadwal lain di tanggal/jam yang sama. Pengajuan tetap dicatat dan admin akan menyesuaikan tim yang tersedia.');
+        }
+
+        return $redirect;
     }
 
     public function index(Request $request)
@@ -284,7 +285,8 @@ class BookingController extends Controller
     {
         $booking->load(['invoice.payments', 'invoice.editorTask', 'package', 'settlements.verifier', 'testimonial']);
         $conflicts = $this->findConflictsForBooking($booking);
-        return view('bookings.show', compact('booking', 'conflicts'));
+        $invoiceConflicts = $this->findInvoiceConflictsForBooking($booking);
+        return view('bookings.show', compact('booking', 'conflicts', 'invoiceConflicts'));
     }
 
     public function verifySettlement(Request $r, Booking $booking, BookingSettlement $settlement)
@@ -366,11 +368,8 @@ class BookingController extends Controller
         abort_unless(auth()->user()->canAccess('booking'), 403, 'Akses hanya untuk melihat.');
         $d = $r->validate(['status' => 'required|in:diterima,ditolak', 'admin_note' => 'nullable|string']);
 
-        if ($d['status'] === 'diterima' && $this->hasScheduleConflict($booking->event_date->toDateString(), $booking->event_time, $booking)) {
-            return back()->withErrors([
-                'status' => 'Tidak dapat menerima booking: tanggal dan jam acara bentrok dengan jadwal lain yang sudah dikonfirmasi.',
-            ]);
-        }
+        $hasConflict = $d['status'] === 'diterima'
+            && $this->hasScheduleConflict($booking->event_date->toDateString(), $booking->event_time, $booking);
 
         DB::transaction(function () use ($booking, $d) {
             $booking->update($d);
@@ -391,7 +390,12 @@ class BookingController extends Controller
                 $this->recordBookingPayment($booking, $invoice, (int) $booking->transfer_amount);
             }
         });
-        return redirect()->route('bookings.index')->with('ok', 'Status booking diperbarui.');
+        $message = 'Status booking diperbarui.';
+        if ($hasConflict) {
+            $message .= ' Peringatan: terdapat jadwal lain di tanggal/jam yang sama, pastikan penugasan tim penari tidak bentrok.';
+        }
+
+        return redirect()->route('bookings.index')->with('ok', $message);
     }
 
     private function recordBookingPayment(Booking $booking, Invoice $invoice, int $amount): void
@@ -489,24 +493,33 @@ class BookingController extends Controller
 
     private function findConflictsForBooking(Booking $booking)
     {
-        $normalizedTime = $this->normalizeTime($booking->event_time);
         return Booking::with('invoice')
             ->whereDate('event_date', $booking->event_date->toDateString())
             ->whereKeyNot($booking->id)
             ->where('status', '!=', 'ditolak')
             ->get()
-            ->filter(fn ($other) => $this->timesOverlap($normalizedTime, $this->normalizeTime($other->event_time)))
+            ->filter(fn ($other) => Invoice::eventTimesOverlap($booking->event_time, $other->event_time))
+            ->values();
+    }
+
+    private function findInvoiceConflictsForBooking(Booking $booking)
+    {
+        return Invoice::scheduled()
+            ->doesntHave('booking')
+            ->whereDate('event_date', $booking->event_date->toDateString())
+            ->when($booking->invoice_id, fn ($q, $id) => $q->whereKeyNot($id))
+            ->get()
+            ->filter(fn ($inv) => Invoice::eventTimesOverlap($booking->event_time, $inv->event_time))
             ->values();
     }
 
     private function normalizeTime(?string $time): string
     {
-        return strtolower(trim(str_replace('.', ':', (string) $time)));
+        return Invoice::normalizeEventTime($time);
     }
 
     private function timesOverlap(string $a, string $b): bool
     {
-        if ($a === '' || $b === '') return true;
-        return $a === $b;
+        return Invoice::eventTimesOverlap($a, $b);
     }
 }

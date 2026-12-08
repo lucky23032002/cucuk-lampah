@@ -166,6 +166,21 @@ class InvoiceController extends Controller
             ->values()
             ->all();
 
+        $busyTeamSlots = Invoice::scheduled()
+            ->whereNotNull('event_date')
+            ->whereDate('event_date', '>=', today())
+            ->when($invoice->exists, fn ($q) => $q->whereKeyNot($invoice->id))
+            ->with(['team' => fn ($q) => $q->where('role', 'penari')])
+            ->get(['id', 'client_name', 'event_date', 'event_time'])
+            ->flatMap(fn (Invoice $i) => $i->team->map(fn ($m) => [
+                'user_id' => (string) $m->user_id,
+                'date' => $i->event_date->format('Y-m-d'),
+                'time' => trim((string) ($i->event_time ?? '')),
+                'label' => $i->client_name . ' (' . ($i->event_time ?: 'Jam fleksibel') . ')',
+            ]))
+            ->values()
+            ->all();
+
         $partners = Partner::orderBy('name')->get();
         $init = [
             'items' => array_values($items),
@@ -187,6 +202,7 @@ class InvoiceController extends Controller
             'payment_choice' => old('payment_choice', 'belum'),
             'dp_amount' => (int) old('dp_amount', 0),
             'booked_slots' => $bookedSlots,
+            'busy_team_slots' => $busyTeamSlots,
         ];
         return view('invoices.form', [
             'invoice' => $invoice,
@@ -276,6 +292,25 @@ class InvoiceController extends Controller
         if ($invoice?->partner_fee_paid_at) unset($attrs['partner_fee'], $attrs['partner_id']); // fee sudah dibayar, kunci
         if (!Schema::hasColumn('invoices', 'gmaps_url')) unset($attrs['gmaps_url']);
 
+        $locked = $invoice
+            ? $invoice->team()->whereNotNull('paid_at')->where('role', '!=', 'konten')->pluck('user_id')->all()
+            : [];
+        $teamUserIds = collect($locked)
+            ->merge(collect($d['team'] ?? [])->pluck('user_id'))
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+
+        if (!empty($d['event_date']) && $teamUserIds->isNotEmpty()) {
+            $this->ensureNoTeamScheduleConflict(
+                $teamUserIds->all(),
+                (string) $d['event_date'],
+                $d['event_time'] ?? null,
+                $invoice
+            );
+        }
+
         $proofPath = (!$invoice && $payAmount > 0 && $r->hasFile('proof'))
             ? $r->file('proof')->store('proofs', 'public')
             : null;
@@ -346,5 +381,31 @@ class InvoiceController extends Controller
             }
         });
         return $invoice;
+    }
+
+    private function ensureNoTeamScheduleConflict(array $userIds, string $eventDate, ?string $eventTime, ?Invoice $ignore = null): void
+    {
+        $conflicts = Invoice::scheduled()
+            ->whereDate('event_date', $eventDate)
+            ->when($ignore, fn ($q) => $q->whereKeyNot($ignore->id))
+            ->whereHas('team', fn ($t) => $t->where('role', 'penari')->whereIn('user_id', $userIds))
+            ->with(['team' => fn ($t) => $t->where('role', 'penari')->whereIn('user_id', $userIds)->with('user')])
+            ->get(['id', 'number', 'client_name', 'event_time']);
+
+        $messages = [];
+        foreach ($conflicts as $other) {
+            if (!Invoice::eventTimesOverlap($eventTime, $other->event_time)) {
+                continue;
+            }
+            $timeLabel = $other->event_time ?: 'Jam fleksibel';
+            foreach ($other->team as $member) {
+                $name = $member->user?->name ?? 'Penari';
+                $messages[] = "Tim {$name} sudah ditugaskan pada jadwal lain di tanggal & jam yang sama ({$other->client_name} · {$other->number} · {$timeLabel}). Silakan pilih penari lain.";
+            }
+        }
+
+        if (!empty($messages)) {
+            throw ValidationException::withMessages(['team' => array_values(array_unique($messages))]);
+        }
     }
 }

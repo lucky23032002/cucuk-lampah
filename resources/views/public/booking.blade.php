@@ -116,6 +116,9 @@
                 <div>
                     <p class="font-extrabold">Permintaan booking berhasil dikirim!</p>
                     <p class="mt-1 text-sm">Kode booking Anda: <span class="rounded-lg bg-emerald-200/70 px-2 py-0.5 font-mono font-bold text-emerald-950">{{ session('booking_success') }}</span>. Tim kami akan memverifikasi jadwal dan pembayaran Anda sebelum mengunci jadwal resmi.</p>
+                    @if(session('booking_warning'))
+                        <p class="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">⚠ {{ session('booking_warning') }}</p>
+                    @endif
                     <div class="mt-3">
                         <a href="{{ route('booking.status', ['code' => session('booking_success')]) }}" class="btn btn-gold btn-sm">Cek Status &amp; Upload Pelunasan →</a>
                     </div>
@@ -166,7 +169,7 @@
                             <label class="label" for="event_time">Jam acara</label>
                             <input id="event_time" name="event_time" value="{{ old('event_time') }}" type="time" class="input">
                         </div>
-                        <div id="conflictAlert" class="hidden rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700 sm:col-span-2"></div>
+                        <div id="conflictAlert" class="hidden rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900 sm:col-span-2"></div>
                         <div class="sm:col-span-2">
                             <label class="label" for="event_location">Lokasi acara <span class="text-red-500">*</span></label>
                             <input id="event_location" name="event_location" value="{{ old('event_location') }}" required maxlength="255" placeholder="Gedung, hotel, atau alamat lengkap" class="input">
@@ -324,7 +327,7 @@
         });
         if (conflict) {
             const times = matches.map(s => s.time || 'Jam fleksibel').join(', ');
-            conflictAlert.textContent = '⚠ Tanggal ' + d + ' sudah memiliki jadwal terkonfirmasi (' + times + '). Silakan pilih tanggal atau jam lain agar tidak bentrok.';
+            conflictAlert.textContent = '⚠ Peringatan: Tanggal ' + d + ' sudah memiliki jadwal lain (' + times + '). Anda tetap dapat mengirim booking apabila tersedia tim penari lain.';
             conflictAlert.classList.remove('hidden');
         } else {
             conflictAlert.classList.add('hidden');

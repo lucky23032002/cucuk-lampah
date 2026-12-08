@@ -2,13 +2,19 @@
 @section('title','Detail Booking '.$booking->code)
 @section('actions')<a href="{{ route('bookings.index') }}" class="btn btn-ghost btn-sm">← Kembali</a>@endsection
 @section('content')
-@if(isset($conflicts) && $conflicts->isNotEmpty())
+@php
+    $hasAnyConflicts = (isset($conflicts) && $conflicts->isNotEmpty()) || (isset($invoiceConflicts) && $invoiceConflicts->isNotEmpty());
+@endphp
+@if($hasAnyConflicts)
     <div class="mb-5 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 shadow-sm">
-        <p class="font-extrabold">⚠ Peringatan Bentrok Jadwal</p>
-        <p class="mt-1 text-xs">Ada jadwal lain pada tanggal @tgl($booking->event_date):</p>
+        <p class="font-extrabold">⚠ Peringatan Jadwal Bersamaan</p>
+        <p class="mt-1 text-xs">Ada jadwal lain pada tanggal @tgl($booking->event_date) dan jam yang sama. Booking tetap dapat diterima jika tersedia tim penari berbeda:</p>
         <ul class="mt-1.5 list-disc pl-5 text-xs">
-            @foreach($conflicts as $c)
+            @foreach($conflicts ?? [] as $c)
                 <li><a href="{{ route('bookings.show', $c) }}" class="font-bold underline">{{ $c->code }} — {{ $c->client_name }}</a> ({{ $c->event_time ?: 'Jam fleksibel' }} · {{ $c->verification_label }})</li>
+            @endforeach
+            @foreach($invoiceConflicts ?? [] as $ic)
+                <li><b>{{ $ic->number }} — {{ $ic->client_name }}</b> ({{ $ic->event_time ?: 'Jam fleksibel' }} · Invoice Manual)</li>
             @endforeach
         </ul>
     </div>

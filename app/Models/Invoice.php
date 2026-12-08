@@ -216,6 +216,22 @@ class Invoice extends BaseModel
         );
     }
 
+    public static function normalizeEventTime(?string $time): string
+    {
+        return strtolower(trim(str_replace('.', ':', (string) $time)));
+    }
+
+    public static function eventTimesOverlap(?string $a, ?string $b): bool
+    {
+        $na = self::normalizeEventTime($a);
+        $nb = self::normalizeEventTime($b);
+        if ($na === '' || $nb === '') {
+            return true;
+        }
+
+        return $na === $nb;
+    }
+
     public static function defaultMou(): string
     {
         return implode("\n", [

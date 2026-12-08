@@ -90,7 +90,7 @@
 <body class="relative bg-kraton-50 font-sans text-stone-800">
     <img src="{{ asset('images/logo-ij-art.png') }}" alt="" aria-hidden="true" class="pointer-events-none fixed left-1/2 top-1/2 z-0 h-72 w-72 -translate-x-1/2 -translate-y-1/2 select-none rounded-full object-contain opacity-[0.06] sm:h-[26rem] sm:w-[26rem]">
     {{-- Top Navigation --}}
-    <nav x-data="{ mobileOpen: false, scrolled: false }" @scroll.window="scrolled = window.scrollY > 24" :class="scrolled ? 'bg-kraton-950/95 border-amber-400/25 shadow-2xl shadow-black/45 py-2.5' : 'bg-kraton-950/80 border-white/10 py-3.5'" class="sticky top-0 z-40 border-b text-white backdrop-blur-xl transition-all duration-300">
+    <nav x-data="{ mobileOpen: false, scrolled: false }" @scroll.window="scrolled = window.scrollY > 24" :class="scrolled ? 'border-amber-400/30 shadow-2xl shadow-black/50 py-2.5' : 'border-amber-500/15 py-3.5'" class="bg-batik-kraton sticky top-0 z-40 border-b text-white backdrop-blur-xl transition-all duration-300">
         <div class="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-amber-400/75 to-transparent"></div>
         <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
             {{-- Brand --}}
@@ -150,7 +150,7 @@
         </div>
 
         {{-- Mobile Dropdown Drawer --}}
-        <div x-show="mobileOpen" x-cloak x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 -translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100 translate-y-0" x-transition:leave-end="opacity-0 -translate-y-2" class="border-t border-white/10 bg-kraton-950/95 px-4 pb-4 pt-3 backdrop-blur-xl lg:hidden">
+        <div x-show="mobileOpen" x-cloak x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 -translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100 translate-y-0" x-transition:leave-end="opacity-0 -translate-y-2" class="bg-batik-kraton border-t border-white/10 px-4 pb-4 pt-3 backdrop-blur-xl lg:hidden">
             <div class="grid gap-1.5 text-sm font-semibold">
                 <a @click="mobileOpen = false" href="#keunggulan" class="rounded-xl px-3.5 py-2.5 text-stone-200 transition hover:bg-white/10 hover:text-amber-300">✦ Keunggulan Layanan</a>
                 <a @click="mobileOpen = false" href="#visi-misi" class="rounded-xl px-3.5 py-2.5 text-stone-200 transition hover:bg-white/10 hover:text-amber-300">◈ Visi &amp; Misi</a>
@@ -170,7 +170,7 @@
     </nav>
 
     {{-- Hero Section --}}
-    <header class="relative overflow-hidden bg-kraton-950 bg-kawung px-4 pb-20 pt-14 text-center text-white sm:px-6 sm:pb-28 sm:pt-20">
+    <header class="bg-batik-kraton relative overflow-hidden px-4 pb-20 pt-14 text-center text-white sm:px-6 sm:pb-28 sm:pt-20">
         {{-- Ambient Radial Glows --}}
         <div class="pointer-events-none absolute left-1/2 top-0 h-80 w-[36rem] -translate-x-1/2 rounded-full bg-amber-500/15 blur-3xl"></div>
         <div class="pointer-events-none absolute -bottom-24 left-1/4 h-56 w-56 rounded-full bg-amber-600/10 blur-3xl"></div>
@@ -267,7 +267,7 @@
 
             <div class="grid items-stretch gap-6 lg:grid-cols-12">
                 {{-- Visi Utama Card (Dark Kraton Editorial) --}}
-                <article class="relative flex flex-col justify-between overflow-hidden rounded-3xl border border-amber-500/40 bg-kraton-950 bg-kawung p-8 text-white shadow-2xl shadow-amber-950/20 sm:p-10 lg:col-span-5">
+                <article class="bg-batik-kraton relative flex flex-col justify-between overflow-hidden rounded-3xl border border-amber-500/40 p-8 text-white shadow-2xl shadow-amber-950/20 sm:p-10 lg:col-span-5">
                     <div class="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-amber-500/20 blur-3xl"></div>
                     <div class="pointer-events-none absolute -bottom-20 -left-16 h-56 w-56 rounded-full bg-amber-600/15 blur-3xl"></div>
 
@@ -374,7 +374,7 @@
                                 @if($c->photo_url)
                                     <img src="{{ $c->photo_url }}" alt="{{ $c->name }}" class="h-full w-full object-cover transition duration-300 group-hover:scale-105">
                                 @else
-                                    <div class="flex h-full w-full items-center justify-center bg-kawung text-amber-300/60">
+                                    <div class="bg-batik-kraton flex h-full w-full items-center justify-center text-amber-300/60">
                                         <span class="font-serif text-4xl">✦</span>
                                     </div>
                                 @endif
@@ -446,7 +446,7 @@
         @endif
     </main>
 
-    <footer class="relative mt-10 border-t border-amber-400/25 bg-kraton-950 bg-kawung text-stone-300">
+    <footer class="bg-batik-kraton relative mt-10 border-t border-amber-400/25 text-stone-300">
         <div class="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-amber-400/70 to-transparent"></div>
         <div class="mx-auto max-w-6xl px-4 py-7 sm:px-6">
             <div class="flex flex-col items-center justify-between gap-5 text-center sm:flex-row sm:text-left">

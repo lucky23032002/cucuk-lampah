@@ -29,7 +29,7 @@
     <img src="{{ asset('images/logo-ij-art.png') }}" alt="" aria-hidden="true" class="pointer-events-none fixed left-1/2 top-1/2 z-0 h-72 w-72 -translate-x-1/2 -translate-y-1/2 select-none rounded-full object-contain opacity-[0.06] sm:h-[26rem] sm:w-[26rem]">
 
     {{-- Top Navigation Bar --}}
-    <nav class="sticky top-0 z-30 border-b border-amber-400/15 bg-kraton-950/95 text-white backdrop-blur-md">
+    <nav class="bg-batik-kraton sticky top-0 z-30 border-b border-amber-400/20 text-white backdrop-blur-md">
         <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
             <a href="{{ route('public.profile') }}" class="group flex shrink-0 items-center gap-3">
                 <img src="{{ $v?->photo_url ?: asset('images/logo-ij-art.png') }}" class="h-10 w-10 rounded-full border border-amber-400/60 bg-kraton-950 object-cover shadow transition group-hover:scale-105" alt="{{ $v->name ?? 'Cucuk Lampah' }}">
@@ -53,7 +53,7 @@
     </nav>
 
     {{-- Hero Header Banner --}}
-    <header class="relative overflow-hidden border-b-2 border-amber-500/30 bg-kraton-950 bg-kawung px-4 pb-24 pt-10 text-white sm:px-6 sm:pb-28 sm:pt-14">
+    <header class="bg-batik-kraton relative overflow-hidden border-b-2 border-amber-500/30 px-4 pb-24 pt-10 text-white sm:px-6 sm:pb-28 sm:pt-14">
         <div class="pointer-events-none absolute -left-24 -top-10 h-80 w-80 rounded-full bg-amber-500/20 blur-3xl"></div>
         <div class="pointer-events-none absolute right-0 top-0 h-96 w-96 rounded-full bg-amber-600/15 blur-3xl"></div>
         <img src="{{ asset('images/logo-ij-art.png') }}" alt="" aria-hidden="true" class="pointer-events-none absolute -right-12 top-1/2 h-80 w-80 -translate-y-1/2 select-none rounded-full object-contain opacity-[0.13] sm:right-6 sm:h-96 sm:w-96">
@@ -240,7 +240,7 @@
             {{-- Right Column: Live Summary --}}
             <aside class="lg:col-span-1">
                 <div class="sticky top-20 space-y-4">
-                    <div class="rounded-3xl border border-amber-400/25 bg-kraton-950 bg-kawung p-6 text-white shadow-2xl shadow-black/25">
+                    <div class="bg-batik-kraton rounded-3xl border border-amber-400/25 p-6 text-white shadow-2xl shadow-black/25">
                         <div class="flex items-center justify-between border-b border-white/10 pb-4">
                             <span class="text-xs font-bold uppercase tracking-widest text-amber-300">Ringkasan Booking</span>
                             <span id="statusBadge" class="rounded-full px-3 py-1 text-[11px] font-bold">BOOKING</span>

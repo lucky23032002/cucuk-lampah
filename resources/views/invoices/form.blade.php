@@ -308,7 +308,7 @@
     {{-- Right Column: Sticky Ringkasan Invoice --}}
     <aside class="lg:col-span-1">
         <div class="sticky top-20 space-y-4">
-            <div class="rounded-3xl border border-amber-400/25 bg-kraton-950 bg-kawung p-6 text-white shadow-2xl shadow-black/25">
+            <div class="bg-batik-kraton rounded-3xl border border-amber-400/25 p-6 text-white shadow-2xl shadow-black/25">
                 <div class="flex items-center justify-between border-b border-white/10 pb-4">
                     <span class="text-xs font-bold uppercase tracking-widest text-amber-300">Ringkasan Invoice</span>
                     <span class="rounded-full px-3 py-1 text-[11px] font-bold" :class="statusBadgeClass" x-text="statusBadgeText"></span>

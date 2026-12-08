@@ -6,7 +6,7 @@
     @endif
 @endsection
 @section('content')
-<div class="relative mb-6 flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-2xl bg-kraton-950 bg-kawung px-6 py-5 text-white shadow-lg">
+<div class="bg-batik-kraton relative mb-6 flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-2xl border border-amber-500/25 px-6 py-5 text-white shadow-lg">
     <img src="{{ asset('images/logo-ij-art.png') }}" alt="" aria-hidden="true" class="pointer-events-none absolute -right-6 -top-6 h-44 w-44 select-none rounded-full object-contain opacity-15">
     <div class="relative z-10">
         <p class="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-400">{{ now()->translatedFormat('l, d F Y') }}</p>

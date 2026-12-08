@@ -102,7 +102,7 @@
                 <div class="min-w-0">
                     <span class="block truncate font-serif text-lg font-bold leading-none tracking-wide text-white transition group-hover:text-amber-200">{{ $v->name }}</span>
                     <span class="mt-0.5 flex items-center gap-1 truncate text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-400/90">
-                        <span class="text-amber-400">✦</span> {{ $v->city ?: 'IJ Art · Ploso Jombang' }}
+                        <span class="text-amber-400">✦</span> {{ 'IJ Art Production' }}
                     </span>
                 </div>
             </a>

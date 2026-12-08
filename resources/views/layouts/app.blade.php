@@ -6,6 +6,16 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Dashboard') · {{ $vendor->name ?? 'Cucuk Lampah' }}</title>
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('cucuk_nav_theme');
+                document.documentElement.dataset.navTheme = (saved === 'dark' || saved === 'light') ? saved : 'light';
+            } catch (_) {
+                document.documentElement.dataset.navTheme = 'light';
+            }
+        })();
+    </script>
     @include('partials.styles')
 </head>
 @php
@@ -44,52 +54,70 @@
 <body class="bg-kraton-50 font-sans text-stone-800 antialiased" x-data="{ open: false }">
 <div class="flex min-h-screen">
     <div x-show="open" x-cloak @click="open=false" class="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm lg:hidden"></div>
-    <aside :class="open ? 'translate-x-0' : '-translate-x-full'" class="fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col bg-kraton-950 bg-kawung text-stone-300 shadow-2xl transition-transform duration-200 lg:static lg:translate-x-0">
-        <div class="flex items-center gap-3.5 border-b border-white/10 px-5 py-5">
-            <img src="{{ $vendor?->photo_url ?: asset('images/logo-ij-art.png') }}" class="h-12 w-12 rounded-full border border-amber-400/50 bg-kraton-950 object-cover shadow-md" alt="{{ $vendor->name ?? 'Cucuk Lampah' }}">
+    <aside :class="open ? 'translate-x-0' : '-translate-x-full'" class="fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col border-r border-amber-500/25 bg-batik-sidebar text-stone-200 shadow-2xl transition-transform duration-200 lg:static lg:translate-x-0">
+        <div class="relative flex items-center gap-3.5 px-5 py-5">
+            <div class="relative shrink-0">
+                <span class="batik-brand-glow pointer-events-none absolute -inset-1 rounded-full bg-amber-400/25 blur-sm"></span>
+                <img src="{{ $vendor?->photo_url ?: asset('images/logo-ij-art.png') }}" class="batik-brand-logo relative h-12 w-12 rounded-full border-2 border-amber-400/60 bg-kraton-950 object-cover shadow-lg shadow-black/50" alt="{{ $vendor->name ?? 'Cucuk Lampah' }}">
+            </div>
             <div class="min-w-0">
-                <p class="truncate font-serif text-lg font-bold tracking-wide text-white">{{ $vendor->name ?? 'Cucuk Lampah' }}</p>
-                <p class="truncate text-[11px] font-medium uppercase tracking-widest text-amber-400/80">IJ Art · Studio</p>
+                <p class="batik-brand-title truncate font-serif text-lg font-bold tracking-wide text-amber-50 drop-shadow-sm">{{ $vendor->name ?? 'Cucuk Lampah' }}</p>
+                <p class="batik-brand-subtitle truncate text-[10px] font-bold uppercase tracking-[0.2em] text-amber-400/90">IJ Art Production</p>
             </div>
         </div>
+        <div class="batik-tumpal-divider mx-3 opacity-80"></div>
 
-        <nav class="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+        <nav class="flex-1 space-y-1.5 overflow-y-auto px-3 py-4">
             @foreach($nav as [$label, $route, $mod, $iconKey, $pattern])
                 @if(!$mod || $u->canAccess($mod) || ($mod === 'booking' && $u->canAccess('booking_read')) || ($mod === 'invoice' && $u->canAccess('invoice_read')) || ($mod === 'receipt' && $u->canAccess('receipt_read')))
                     @php $active = request()->routeIs($pattern); @endphp
-                    <a href="{{ route($route) }}" class="group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all {{ $active ? 'bg-gradient-to-r from-amber-600 to-amber-500 text-white shadow-md shadow-amber-950/40' : 'text-stone-300 hover:bg-white/[0.07] hover:text-white' }}">
-                        <svg class="h-4 w-4 shrink-0 {{ $active ? 'text-white' : 'text-stone-400 group-hover:text-amber-300' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">{!! $icons[$iconKey] !!}</svg>
-                        <span class="truncate">{{ $label }}</span>
+                    <a href="{{ route($route) }}" class="group relative flex items-center gap-3 overflow-hidden rounded-xl border px-3 py-2.5 text-sm font-medium transition-all duration-200 {{ $active ? 'bg-batik-menu-active border-amber-300/60 text-white shadow-lg shadow-black/45' : 'batik-nav-idle bg-batik-menu-hover border-amber-500/10 bg-black/25 text-stone-200 hover:border-amber-400/40 hover:text-amber-50 hover:shadow-md hover:shadow-black/30' }}">
+                        @if($active)
+                            <span class="absolute inset-y-1.5 left-1 w-1 rounded-full bg-amber-100 shadow-sm shadow-amber-200"></span>
+                        @endif
+                        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors {{ $active ? 'bg-black/25 text-amber-100 ring-1 ring-amber-200/40' : 'batik-nav-icon-idle bg-white/[0.06] text-amber-300/80 ring-1 ring-white/10 group-hover:bg-amber-500/20 group-hover:text-amber-200 group-hover:ring-amber-400/40' }}">
+                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">{!! $icons[$iconKey] !!}</svg>
+                        </span>
+                        <span class="truncate {{ $active ? 'font-bold tracking-wide' : '' }}">{{ $label }}</span>
                         @if($route === 'bookings.index')
-                            <span id="sidebarPendingBadge" data-active="{{ $active ? '1' : '0' }}" class="ml-auto inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-extrabold {{ ($pendingBookingCount ?? 0) > 0 ? ($active ? 'bg-white text-amber-700' : 'bg-red-500 text-white') : 'hidden' }}">{{ $pendingBookingCount ?? 0 }}</span>
+                            <span id="sidebarPendingBadge" data-active="{{ $active ? '1' : '0' }}" class="ml-auto inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-extrabold {{ ($pendingBookingCount ?? 0) > 0 ? ($active ? 'bg-white text-amber-800 shadow-sm' : 'bg-red-500 text-white') : 'hidden' }}">{{ $pendingBookingCount ?? 0 }}</span>
                         @endif
                     </a>
                 @endif
             @endforeach
 
-            <div class="my-3 border-t border-white/10 pt-3">
-                <a href="{{ route('public.profile') }}" target="_blank" class="group flex items-center justify-between rounded-xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-xs font-semibold text-amber-200 transition hover:border-amber-400/50 hover:bg-amber-500/20">
+            <div class="my-3 pt-1">
+                <div class="batik-tumpal-divider mb-3 opacity-70"></div>
+                <a href="{{ route('public.profile') }}" target="_blank" class="batik-profile-link bg-batik-menu-hover group flex items-center justify-between rounded-xl border border-amber-400/35 bg-amber-950/40 px-3.5 py-2.5 text-xs font-semibold text-amber-200 shadow-inner transition hover:border-amber-300/60 hover:text-amber-100">
                     <span class="flex items-center gap-2.5">
                         <svg class="h-4 w-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
                         Company Profile
                     </span>
-                    <span class="text-amber-400">↗</span>
+                    <span class="batik-profile-arrow text-amber-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
                 </a>
             </div>
         </nav>
 
-        <div class="border-t border-white/10 bg-black/20 p-4">
-            <div class="mb-3 flex items-center gap-3">
-                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-xs font-bold text-amber-300 ring-1 ring-amber-400/30">
+        <div class="batik-tumpal-divider mx-3 opacity-75"></div>
+        <div class="batik-sidebar-footer bg-black/35 p-4 backdrop-blur-[2px]">
+            <div class="batik-theme-switch mb-3 flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5">
+                <span class="batik-theme-label text-[11px] font-bold uppercase tracking-wider">Tema</span>
+                <div class="inline-flex items-center gap-1" role="group" aria-label="Pilih tema menu">
+                    <button type="button" onclick="window.setNavTheme('light')" class="batik-theme-btn batik-theme-btn-light rounded-lg px-2.5 py-1 text-[11px] font-bold transition">☀ Terang</button>
+                    <button type="button" onclick="window.setNavTheme('dark')" class="batik-theme-btn batik-theme-btn-dark rounded-lg px-2.5 py-1 text-[11px] font-bold transition">☾ Gelap</button>
+                </div>
+            </div>
+            <div class="batik-user-card mb-3 flex items-center gap-3 rounded-xl border border-amber-500/20 bg-white/[0.04] px-3 py-2.5">
+                <div class="batik-user-avatar flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-500/30 to-amber-700/30 text-xs font-bold text-amber-200 ring-1 ring-amber-400/45">
                     {{ strtoupper(substr($u->name, 0, 1)) }}
                 </div>
                 <div class="min-w-0">
-                    <p class="truncate text-sm font-semibold text-white">{{ $u->name }}</p>
-                    <p class="truncate text-[11px] text-stone-400">{{ $u->role_label }}</p>
+                    <p class="batik-user-name truncate text-sm font-semibold text-amber-50">{{ $u->name }}</p>
+                    <p class="batik-user-role truncate text-[11px] text-amber-300/75">{{ $u->role_label }}</p>
                 </div>
             </div>
             <form method="POST" action="{{ route('logout') }}">@csrf
-                <button class="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-stone-300 transition hover:bg-white/15 hover:text-white">
+                <button class="batik-logout-btn flex w-full items-center justify-center gap-2 rounded-xl border border-amber-400/25 bg-white/[0.05] px-3 py-2 text-xs font-semibold text-stone-200 transition hover:border-amber-400/50 hover:bg-amber-500/15 hover:text-amber-100">
                     <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"/></svg>
                     Keluar
                 </button>
@@ -97,7 +125,7 @@
         </div>
     </aside>
 
-    <div class="relative flex min-w-0 flex-1 flex-col overflow-x-hidden">
+    <div class="bg-batik-canvas relative flex min-w-0 flex-1 flex-col overflow-x-hidden">
         <img src="{{ asset('images/logo-ij-art.png') }}" alt="" aria-hidden="true" class="pointer-events-none fixed left-1/2 top-1/2 z-0 h-72 w-72 -translate-x-1/2 -translate-y-1/2 select-none rounded-full object-contain opacity-[0.06] sm:h-[26rem] sm:w-[26rem] lg:left-[calc(50%+8rem)]">
         <header class="sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b border-stone-200/80 bg-kraton-50/85 px-4 py-3 backdrop-blur-md sm:gap-3 sm:py-3.5 lg:px-8">
             <button @click="open=true" class="shrink-0 rounded-xl border border-stone-200 bg-white p-2 text-stone-700 shadow-sm lg:hidden" aria-label="Menu">
@@ -288,6 +316,15 @@
     })();
     </script>
 @endif
+<script>
+window.setNavTheme = function (theme) {
+    var mode = (theme === 'dark' || theme === 'light') ? theme : 'light';
+    document.documentElement.dataset.navTheme = mode;
+    try {
+        localStorage.setItem('cucuk_nav_theme', mode);
+    } catch (_) {}
+};
+</script>
 @stack('scripts')
 </body>
 </html>

@@ -1,7 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\{Costume, Invoice, Package, User, VendorProfile};
+use App\Models\{Costume, Invoice, Package, Testimonial, User, VendorProfile};
 
 class PublicController extends Controller
 {
@@ -11,6 +11,7 @@ class PublicController extends Controller
         $packages = Package::where('is_published', true)->where('category', 'penari')->orderBy('sort')->orderBy('price')->get();
         $groups = $packages->groupBy('category');
         $costumes = Costume::where('is_published', true)->orderBy('sort')->orderBy('id')->get();
+        $testimonials = Testimonial::where('is_published', true)->latest('id')->take(9)->get();
 
         $rawWa = trim((string) $v->whatsapp);
         if (Invoice::waNumber($rawWa) === '') {
@@ -30,6 +31,7 @@ class PublicController extends Controller
             'packages' => $packages,
             'groups' => $groups,
             'costumes' => $costumes,
+            'testimonials' => $testimonials,
             'v' => $v,
             'waNumber' => $waNumber,
             'waDisplay' => $waDisplay,
@@ -60,6 +62,12 @@ class PublicController extends Controller
                 'changefreq' => 'monthly',
                 'priority' => '0.8',
             ],
+            [
+                'loc' => route('booking.status'),
+                'lastmod' => $lastmod,
+                'changefreq' => 'monthly',
+                'priority' => '0.7',
+            ],
         ];
 
         return response()
@@ -73,6 +81,7 @@ class PublicController extends Controller
             'User-agent: *',
             'Allow: /',
             'Allow: /booking',
+            'Allow: /cek-booking',
             'Disallow: /login',
             'Disallow: /dashboard',
             'Disallow: /bookings',

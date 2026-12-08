@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\{Account, Booking, Costume, EditorTask, Invoice, InvoiceTeam, Package, User, VendorProfile, WaReminder};
+use App\Models\{Account, Booking, BookingSettlement, Costume, EditorTask, Invoice, InvoiceTeam, Package, Testimonial, User, VendorProfile, WaReminder};
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -834,5 +834,131 @@ class SystemFeaturesTest extends TestCase
             ->assertSee('Tanggal penugasan Konten Anda')
             ->assertDontSee('bg-blue-50/90')
             ->assertDontSee('Tanggal penugasan Penari Anda');
+    }
+
+    public function test_crew_can_update_own_profile_and_password_independently(): void
+    {
+        $penari = User::create([
+            'name' => 'Penari Awal',
+            'email' => 'kru.profil@example.com',
+            'password' => bcrypt('rahasia123'),
+            'role' => 'penari',
+            'roles' => ['penari'],
+            'phone' => '081200001111',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($penari)->get('/profil')
+            ->assertOk()
+            ->assertSee('Penari Awal')
+            ->assertSee('Ganti Password');
+
+        $this->actingAs($penari)->put('/profil', [
+            'name' => 'Penari Baru',
+            'email' => 'kru.profil@example.com',
+            'phone' => '081299998888',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('users', [
+            'id' => $penari->id,
+            'name' => 'Penari Baru',
+            'phone' => '081299998888',
+        ]);
+
+        // Password lama salah ditolak
+        $this->actingAs($penari)->put('/profil/password', [
+            'current_password' => 'salah999',
+            'password' => 'barusekali1',
+            'password_confirmation' => 'barusekali1',
+        ])->assertSessionHasErrors('current_password');
+
+        // Password lama benar -> berhasil update & bisa login dengan password baru
+        $this->actingAs($penari)->put('/profil/password', [
+            'current_password' => 'rahasia123',
+            'password' => 'barusekali1',
+            'password_confirmation' => 'barusekali1',
+        ])->assertRedirect();
+
+        $this->actingAs($penari)->post('/logout')->assertRedirect();
+        $this->post('/login', [
+            'email' => 'kru.profil@example.com',
+            'password' => 'barusekali1',
+        ])->assertRedirect('/dashboard');
+    }
+
+    public function test_client_booking_status_settlement_upload_verification_and_testimonial_flow(): void
+    {
+        Storage::fake('public');
+        $admin = $this->adminUser();
+
+        $this->post('/booking', [
+            'client_name' => 'Mempelai Nanda',
+            'client_phone' => '081234567890',
+            'event_date' => now()->addDays(12)->toDateString(),
+            'event_time' => '10:00',
+            'event_location' => 'Gedung Serbaguna Jombang',
+            'package_price' => 1500000,
+            'dp_amount' => 500000,
+            'payment_choice' => 'dp',
+        ])->assertRedirect();
+
+        $booking = Booking::where('client_name', 'Mempelai Nanda')->firstOrFail();
+        $this->actingAs($admin)->put('/bookings/' . $booking->id, ['status' => 'diterima'])->assertRedirect();
+
+        // Nomor WA salah tidak menampilkan data
+        $this->get('/cek-booking?code=' . $booking->code . '&phone=089999999999')
+            ->assertOk()
+            ->assertSee('Kode booking atau nomor WhatsApp tidak cocok')
+            ->assertDontSee('Gedung Serbaguna Jombang');
+
+        // Kode booking + WA cocok (format +62 atau 08) menampilkan status & sisa tagihan
+        $this->get('/cek-booking?code=' . $booking->code . '&phone=6281234567890')
+            ->assertOk()
+            ->assertSee('Mempelai Nanda')
+            ->assertSee('Gedung Serbaguna Jombang')
+            ->assertSee('Lihat Invoice &amp; MoU', false)
+            ->assertSee('Upload Pelunasan / Cicilan');
+
+        // Client upload bukti pelunasan 1.000.000
+        $this->post('/cek-booking/pelunasan', [
+            'code' => $booking->code,
+            'phone' => '081234567890',
+            'amount' => 1000000,
+            'paid_at' => today()->toDateString(),
+            'proof' => UploadedFile::fake()->image('pelunasan.jpg'),
+            'client_note' => 'Pelunasan a.n Nanda',
+        ])->assertRedirect();
+
+        $settlement = BookingSettlement::where('booking_id', $booking->id)->firstOrFail();
+        $this->assertSame('menunggu_verifikasi', $settlement->status);
+        $this->assertSame(1000000, (int) $booking->invoice->fresh()->balance);
+
+        // Admin memverifikasi pelunasan -> tercatat ke payments & invoice jadi lunas
+        $this->actingAs($admin)->post('/bookings/' . $booking->id . '/settlements/' . $settlement->id . '/verify', [
+            'action' => 'diterima',
+            'admin_note' => 'Mutasi BCA sesuai',
+        ])->assertRedirect();
+
+        $this->assertSame('diterima', $settlement->fresh()->status);
+        $this->assertSame(0, (int) $booking->invoice->fresh()->balance);
+
+        // Client mengirim testimoni -> tampil di Company Profile
+        $this->post('/cek-booking/testimoni', [
+            'code' => $booking->code,
+            'phone' => '081234567890',
+            'rating' => 5,
+            'message' => 'Penampilan sangat rapi, sakral, dan tepat waktu!',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('testimonials', [
+            'booking_id' => $booking->id,
+            'rating' => 5,
+        ]);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Testimoni &amp; Ulasan', false)
+            ->assertSee('Penampilan sangat rapi, sakral, dan tepat waktu!')
+            ->assertSee('Mempelai Nanda');
     }
 }

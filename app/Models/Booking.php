@@ -6,6 +6,23 @@ class Booking extends BaseModel
     protected function casts(): array { return ['event_date' => 'date']; }
     public function invoice() { return $this->belongsTo(Invoice::class); }
     public function package() { return $this->belongsTo(Package::class); }
+    public function settlements() { return $this->hasMany(BookingSettlement::class)->latest('id'); }
+    public function testimonial() { return $this->hasOne(Testimonial::class); }
+
+    public function matchesPhone(string $inputPhone): bool
+    {
+        $expected = Invoice::waNumber($this->client_phone);
+        $given = Invoice::waNumber($inputPhone);
+
+        if ($expected !== '' && $given !== '') {
+            return hash_equals($expected, $given);
+        }
+
+        $expectedDigits = preg_replace('/\D+/', '', (string) $this->client_phone);
+        $givenDigits = preg_replace('/\D+/', '', $inputPhone);
+
+        return $expectedDigits !== '' && hash_equals($expectedDigits, $givenDigits);
+    }
     public function getProofUrlAttribute(): ?string { return $this->payment_proof ? asset('storage/' . $this->payment_proof) : null; }
     public function getPaymentStatusAttribute(): string
     {

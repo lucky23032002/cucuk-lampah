@@ -1,7 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\{Account, Booking, Costume, Invoice, EditorTask, Package, Partner, VendorProfile, Payment};
+use App\Models\{Account, Booking, BookingSettlement, Costume, Invoice, EditorTask, Package, Partner, VendorProfile, Payment};
 use App\Services\Ledger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{DB, Schema, Storage};
@@ -282,9 +282,83 @@ class BookingController extends Controller
 
     public function show(Booking $booking)
     {
-        $booking->load(['invoice.payments', 'invoice.editorTask', 'package']);
+        $booking->load(['invoice.payments', 'invoice.editorTask', 'package', 'settlements.verifier', 'testimonial']);
         $conflicts = $this->findConflictsForBooking($booking);
         return view('bookings.show', compact('booking', 'conflicts'));
+    }
+
+    public function verifySettlement(Request $r, Booking $booking, BookingSettlement $settlement)
+    {
+        abort_unless(auth()->user()->canAccess('booking'), 403, 'Akses hanya untuk melihat.');
+        abort_unless($settlement->booking_id === $booking->id, 404);
+
+        if ($settlement->status !== 'menunggu_verifikasi') {
+            return back()->withErrors('Bukti pelunasan ini sudah diverifikasi sebelumnya.');
+        }
+
+        $d = $r->validate([
+            'action' => 'required|in:diterima,ditolak',
+            'admin_note' => 'nullable|string|max:500',
+        ]);
+
+        if ($d['action'] === 'ditolak') {
+            $settlement->update([
+                'status' => 'ditolak',
+                'admin_note' => $d['admin_note'] ?? null,
+                'verified_by' => auth()->id(),
+                'verified_at' => now(),
+            ]);
+
+            return back()->with('ok', 'Bukti pelunasan ditolak.');
+        }
+
+        $result = DB::transaction(function () use ($booking, $settlement, $d) {
+            $invoice = $booking->invoice;
+            if (!$invoice) {
+                return 'no_invoice';
+            }
+            $invoice->load('payments');
+            $balance = (int) $invoice->balance;
+            if ($balance <= 0) {
+                return 'already_paid';
+            }
+
+            $amount = min((int) $settlement->amount, $balance);
+            $type = $amount >= $balance ? 'pelunasan' : 'cicilan';
+
+            $payment = $this->createBankPaymentAndJournal(
+                $invoice,
+                $amount,
+                $type,
+                $settlement->paid_at?->toDateString() ?? today()->toDateString(),
+                "Pelunasan booking {$booking->code} - {$booking->client_name}",
+                'Verifikasi pelunasan client booking ' . $booking->code,
+                $settlement->proof
+            );
+
+            $settlement->update([
+                'status' => 'diterima',
+                'admin_note' => $d['admin_note'] ?? null,
+                'verified_by' => auth()->id(),
+                'verified_at' => now(),
+                'payment_id' => $payment->id,
+            ]);
+
+            if ($booking->status === 'menunggu_verifikasi') {
+                $booking->update(['status' => 'diterima']);
+            }
+
+            return 'ok';
+        });
+
+        if ($result === 'no_invoice') {
+            return back()->withErrors('Invoice booking tidak ditemukan.');
+        }
+        if ($result === 'already_paid') {
+            return back()->withErrors('Tagihan invoice sudah lunas.');
+        }
+
+        return back()->with('ok', 'Pelunasan diverifikasi, dicatat ke pembayaran & jurnal kas.');
     }
 
     public function update(Request $r, Booking $booking)
@@ -322,28 +396,50 @@ class BookingController extends Controller
 
     private function recordBookingPayment(Booking $booking, Invoice $invoice, int $amount): void
     {
+        $this->createBankPaymentAndJournal(
+            $invoice,
+            $amount,
+            $booking->payment_choice === 'dp' ? 'dp' : 'pelunasan',
+            today()->toDateString(),
+            "Pembayaran booking {$booking->code} - {$booking->client_name}",
+            'Verifikasi pembayaran booking ' . $booking->code,
+            $booking->payment_proof
+        );
+    }
+
+    private function createBankPaymentAndJournal(
+        Invoice $invoice,
+        int $amount,
+        string $type,
+        string $paidAt,
+        string $journalDescription,
+        string $note,
+        ?string $proof
+    ): Payment {
         $payment = Payment::create([
             'invoice_id' => $invoice->id,
             'receipt_number' => Payment::nextNumber(),
-            'paid_at' => today(),
+            'paid_at' => $paidAt,
             'amount' => $amount,
-            'type' => $booking->payment_choice === 'dp' ? 'dp' : 'pelunasan',
+            'type' => $type,
             'method' => 'transfer',
-            'note' => 'Verifikasi pembayaran booking ' . $booking->code,
-            'proof' => $booking->payment_proof,
+            'note' => $note,
+            'proof' => $proof,
             'created_by' => auth()->id(),
         ]);
 
         if (Account::idOf('1102') && Account::idOf('4101')) {
             $entry = Ledger::post(
-                today()->toDateString(),
-                "Pembayaran booking {$booking->code} - {$booking->client_name}",
+                $paidAt,
+                $journalDescription,
                 [['1102', $amount, 0], ['4101', 0, $amount]],
                 'payment',
                 $payment->id
             );
             $payment->update(['journal_entry_id' => $entry->id]);
         }
+
+        return $payment;
     }
 
     private function confirmedSlots(): array

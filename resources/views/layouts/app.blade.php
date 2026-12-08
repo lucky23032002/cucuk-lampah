@@ -107,15 +107,16 @@
                     <button type="button" onclick="window.setNavTheme('dark')" class="batik-theme-btn batik-theme-btn-dark rounded-lg px-2.5 py-1 text-[11px] font-bold transition">☾ Gelap</button>
                 </div>
             </div>
-            <div class="batik-user-card mb-3 flex items-center gap-3 rounded-xl border border-amber-500/20 bg-white/[0.04] px-3 py-2.5">
+            <a href="{{ route('profile.edit') }}" class="batik-user-card mb-3 flex items-center gap-3 rounded-xl border border-amber-500/20 bg-white/[0.04] px-3 py-2.5 transition hover:border-amber-400/50 hover:bg-white/[0.08]" title="Kelola Profil &amp; Ganti Password">
                 <div class="batik-user-avatar flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-500/30 to-amber-700/30 text-xs font-bold text-amber-200 ring-1 ring-amber-400/45">
                     {{ strtoupper(substr($u->name, 0, 1)) }}
                 </div>
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                     <p class="batik-user-name truncate text-sm font-semibold text-amber-50">{{ $u->name }}</p>
-                    <p class="batik-user-role truncate text-[11px] text-amber-300/75">{{ $u->role_label }}</p>
+                    <p class="batik-user-role truncate text-[11px] text-amber-300/75">{{ $u->role_label }} · Profil</p>
                 </div>
-            </div>
+                <span class="batik-user-role shrink-0 text-xs opacity-75">⚙</span>
+            </a>
             <form method="POST" action="{{ route('logout') }}">@csrf
                 <button class="batik-logout-btn flex w-full items-center justify-center gap-2 rounded-xl border border-amber-400/25 bg-white/[0.05] px-3 py-2 text-xs font-semibold text-stone-200 transition hover:border-amber-400/50 hover:bg-amber-500/15 hover:text-amber-100">
                     <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"/></svg>

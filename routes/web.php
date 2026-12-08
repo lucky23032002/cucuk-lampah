@@ -1,5 +1,5 @@
 <?php
-use App\Http\Controllers\{ActivityController, BookingController, CostumeController, ScheduleController, AccountingController, AuthController, DashboardController, EditorController, FreelanceController, InvoiceController, PackageController, PartnerController, PaymentController, PublicController, ReceiptController, VendorController};
+use App\Http\Controllers\{ActivityController, BookingController, ClientPortalController, CostumeController, ScheduleController, AccountingController, AuthController, DashboardController, EditorController, FreelanceController, InvoiceController, PackageController, PartnerController, PaymentController, ProfileController, PublicController, ReceiptController, VendorController};
 use App\Http\Middleware\{Role, TrackUserActivity};
 use Illuminate\Support\Facades\Route;
 
@@ -20,6 +20,9 @@ Route::get('/company-profile', [PublicController::class, 'companyProfile'])->nam
 Route::redirect('/price-list', '/company-profile', 301);
 Route::get('/booking', [BookingController::class, 'create'])->name('booking.create');
 Route::post('/booking', [BookingController::class, 'store'])->name('booking.store');
+Route::get('/cek-booking', [ClientPortalController::class, 'index'])->name('booking.status');
+Route::post('/cek-booking/pelunasan', [ClientPortalController::class, 'storeSettlement'])->name('booking.settlement.store');
+Route::post('/cek-booking/testimoni', [ClientPortalController::class, 'storeTestimonial'])->name('booking.testimonial.store');
 Route::get('/dokumen/{invoice}', [InvoiceController::class, 'publicDocument'])->middleware('signed')->name('invoices.public.document');
 Route::get('/kuitansi-tim/{member}', [ReceiptController::class, 'publicTeam'])->middleware('signed')->name('receipts.public.team');
 Route::get('/kuitansi-partner/{invoice}', [ReceiptController::class, 'publicPartner'])->middleware('signed')->name('receipts.public.partner');
@@ -31,6 +34,9 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware(['auth', TrackUserActivity::class])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::get('/profil', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('/profil', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profil/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/jadwal', [ScheduleController::class, 'index'])->name('schedules.index');
     Route::post('/jadwal/reminders/send', [ScheduleController::class, 'sendReminders'])->name('schedules.reminders.send');
@@ -41,6 +47,7 @@ Route::middleware(['auth', TrackUserActivity::class])->group(function () {
         Route::get('/bookings/pending-notifications', [BookingController::class, 'pendingNotifications'])->name('bookings.pending-notifications');
         Route::get('/bookings/{booking}', [BookingController::class, 'show'])->name('bookings.show');
         Route::put('/bookings/{booking}', [BookingController::class, 'update'])->name('bookings.update');
+        Route::post('/bookings/{booking}/settlements/{settlement}/verify', [BookingController::class, 'verifySettlement'])->name('bookings.settlements.verify');
     });
 
     Route::middleware(Role::class . ':vendor')->group(function () {

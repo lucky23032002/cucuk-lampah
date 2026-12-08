@@ -136,6 +136,52 @@
                 @include('invoices._payment_form', ['invoice' => $booking->invoice])
             </div>
         @endif
+
+        @if($booking->settlements->isNotEmpty())
+            <div class="card h-fit p-6">
+                <h2 class="h2 mb-3 border-b border-stone-100 pb-3">Upload Pelunasan dari Client</h2>
+                <div class="space-y-4">
+                    @foreach($booking->settlements as $s)
+                        <div class="rounded-xl border border-stone-200 bg-stone-50 p-3.5 text-xs">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-sm font-extrabold text-stone-900 tabular-nums">@rp($s->amount)</span>
+                                <span class="badge {{ $s->status_color }}">{{ $s->status_label }}</span>
+                            </div>
+                            <p class="mt-1 text-stone-500">Tanggal transfer: @tgl($s->paid_at)</p>
+                            @if($s->client_note)
+                                <p class="mt-1 text-stone-600">Catatan client: “{{ $s->client_note }}”</p>
+                            @endif
+                            <div class="mt-2">
+                                <a href="{{ $s->proof_url }}" target="_blank" class="btn btn-ghost btn-sm">Buka Bukti Transfer ↗</a>
+                            </div>
+
+                            @if($s->status === 'menunggu_verifikasi' && auth()->user()->canAccess('booking'))
+                                <form method="POST" action="{{ route('bookings.settlements.verify', [$booking, $s]) }}" class="mt-3 space-y-2 border-t border-stone-200 pt-3">
+                                    @csrf
+                                    <input name="admin_note" class="input mt-0 py-1.5 text-xs" placeholder="Catatan admin (opsional)...">
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <button name="action" value="diterima" class="btn btn-gold btn-sm w-full">✓ Terima &amp; Catat</button>
+                                        <button name="action" value="ditolak" class="btn btn-sm w-full border border-red-200 bg-red-50 text-red-700 hover:bg-red-100">✕ Tolak</button>
+                                    </div>
+                                </form>
+                            @elseif($s->admin_note || $s->verifier)
+                                <p class="mt-2 border-t border-stone-200 pt-2 text-[11px] text-stone-500">
+                                    @if($s->verifier)Oleh {{ $s->verifier->name }} · @endif{{ $s->admin_note ?: '-' }}
+                                </p>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+
+        @if($booking->testimonial)
+            <div class="card h-fit border-amber-200 bg-amber-50/40 p-6">
+                <h2 class="h2 mb-2">Testimoni Client</h2>
+                <p class="text-base text-amber-500">{{ str_repeat('★', $booking->testimonial->rating) }}{{ str_repeat('☆', max(0, 5 - $booking->testimonial->rating)) }}</p>
+                <p class="mt-2 text-xs italic leading-relaxed text-stone-700">“{{ $booking->testimonial->message }}”</p>
+            </div>
+        @endif
     </div>
 </div>
 @endsection

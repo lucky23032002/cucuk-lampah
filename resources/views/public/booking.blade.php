@@ -35,7 +35,7 @@
                 <img src="{{ $v?->photo_url ?: asset('images/logo-ij-art.png') }}" class="h-10 w-10 rounded-full border border-amber-400/60 bg-kraton-950 object-cover shadow transition group-hover:scale-105" alt="{{ $v->name ?? 'Cucuk Lampah' }}">
                 <div>
                     <span class="block whitespace-nowrap font-serif text-lg font-bold leading-none tracking-wide text-white">{{ $v->name ?? 'Cucuk Lampah' }}</span>
-                    <span class="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-400/90">IJ Art · Ploso Jombang</span>
+                    <span class="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-400/90">IJ Art Production</span>
                 </div>
             </a>
             <div class="flex shrink-0 items-center gap-2 sm:gap-3">

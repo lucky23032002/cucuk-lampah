@@ -24,7 +24,7 @@
                 <img src="{{ $vendor?->photo_url ?: asset('images/logo-ij-art.png') }}" class="h-14 w-14 rounded-full border border-amber-400/50 bg-kraton-950 object-cover shadow-lg shadow-black/50 transition group-hover:scale-105" alt="{{ $vendor->name ?? 'Cucuk Lampah' }}">
                 <div>
                     <p class="font-serif text-xl font-bold tracking-wide text-white">{{ $vendor->name ?? 'Cucuk Lampah' }}</p>
-                    <p class="text-[11px] font-semibold uppercase tracking-[0.25em] text-amber-400/90">IJ Art · Ploso Jombang</p>
+                    <p class="text-[11px] font-semibold uppercase tracking-[0.25em] text-amber-400/90">IJ Art Production</p>
                 </div>
             </a>
             <a href="{{ route('public.profile') }}" class="rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xs font-semibold text-stone-200 backdrop-blur-sm transition hover:border-amber-400/40 hover:bg-white/10 hover:text-amber-300">

@@ -254,7 +254,7 @@
         <section id="visi-misi" class="scroll-mt-24">
             <div class="mb-12 text-center">
                 <p class="text-xs font-bold uppercase tracking-[0.25em] text-amber-700">✦ Jati Diri &amp; Komitmen ✦</p>
-                <h2 class="mt-2 font-serif text-4xl font-bold text-stone-900 sm:text-5xl">Visi &amp; Misi</h2>
+                <h2 class="mt-2 font-serif text-4xl font-bold text-stone-900 sm:text-5xl">Visi &amp; Misi Raissa &amp; Lucky</h2>
                 <div class="mx-auto mt-3.5 flex max-w-[14rem] items-center gap-3 text-amber-500/70">
                     <span class="h-px flex-1 bg-gradient-to-r from-transparent to-amber-500/60"></span>
                     <span class="text-xs">❖</span>

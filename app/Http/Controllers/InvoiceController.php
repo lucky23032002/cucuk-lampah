@@ -288,7 +288,7 @@ class InvoiceController extends Controller
             'notes' => $notes !== '' ? $notes : null,
             'subtotal' => $subtotal, 'discount' => $discount, 'total' => $total,
             'partner_fee' => $partner ? $partner->calcFee($total) : 0,
-            'mou_clauses' => $d['mou_clauses'] ?: Invoice::defaultMou(),
+            'mou_clauses' => ($d['mou_clauses'] ?? $invoice?->mou_clauses) ?: Invoice::defaultMou(),
         ]);
         if ($invoice?->partner_fee_paid_at) unset($attrs['partner_fee'], $attrs['partner_id']); // fee sudah dibayar, kunci
         if (!Schema::hasColumn('invoices', 'gmaps_url')) unset($attrs['gmaps_url']);

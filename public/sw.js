@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cucuk-lampah-pwa-v2';
+const CACHE_NAME = 'cucuk-lampah-pwa-v3';
 const STATIC_ASSETS = [
   '/images/pwa/icon-180.png',
   '/images/pwa/icon-192.png',
@@ -111,14 +111,16 @@ self.addEventListener('notificationclick', (event) => {
   const targetUrl = new URL(targetPath, self.location.origin).href;
 
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clients) => {
       for (const client of clients) {
         if ('focus' in client) {
-          client.focus();
-          if ('navigate' in client) {
-            return client.navigate(targetUrl);
-          }
-          return client;
+          try {
+            await client.focus();
+            if ('navigate' in client) {
+              return await client.navigate(targetUrl);
+            }
+            return client;
+          } catch (_) {}
         }
       }
       if (self.clients.openWindow) {

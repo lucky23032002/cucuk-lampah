@@ -1102,8 +1102,15 @@ class SystemFeaturesTest extends TestCase
         $this->get('/sw.js')
             ->assertOk()
             ->assertHeader('Service-Worker-Allowed', '/')
-            ->assertSee('cucuk-lampah-pwa-v2', false)
+            ->assertSee('cucuk-lampah-pwa-v3', false)
             ->assertSee("addEventListener('push'", false);
+
+        $pushSwResponse = $this->get('/push-sw.js')
+            ->assertOk()
+            ->assertHeader('Service-Worker-Allowed', '/')
+            ->assertSee('cucuk-lampah-pwa-v3', false)
+            ->assertSee("addEventListener('push'", false);
+        $this->assertStringContainsString('no-store', (string) $pushSwResponse->headers->get('Cache-Control'));
 
         $this->get('/images/pwa/icon-192.png')
             ->assertOk()
@@ -1113,12 +1120,12 @@ class SystemFeaturesTest extends TestCase
             ->assertOk()
             ->assertSee('/manifest.webmanifest', false)
             ->assertSee('apple-mobile-web-app-capable', false)
-            ->assertSee('/sw.js', false);
+            ->assertSee('/push-sw.js', false);
 
         $this->get('/')
             ->assertOk()
             ->assertSee('/manifest.webmanifest', false)
-            ->assertSee('/sw.js', false);
+            ->assertSee('/push-sw.js', false);
 
         // User yang sudah login diarahkan ke /dashboard saat membuka start_url /login
         $this->actingAs($admin)->get('/login')->assertRedirect('/dashboard');
@@ -1130,6 +1137,10 @@ class SystemFeaturesTest extends TestCase
         Http::fake([
             'https://push.example.test/*' => Http::response('', 201),
         ]);
+
+        Account::create(['code' => '1101', 'name' => 'Kas', 'type' => 'asset', 'is_cash' => true]);
+        Account::create(['code' => '1102', 'name' => 'Bank', 'type' => 'asset', 'is_cash' => true]);
+        Account::create(['code' => '5101', 'name' => 'Honor Freelance', 'type' => 'expense', 'is_cash' => false]);
 
         $admin = $this->adminUser();
         $penari = User::create([
@@ -1225,7 +1236,7 @@ class SystemFeaturesTest extends TestCase
             'phone' => '081288889999',
             'amount' => 600000,
             'paid_at' => today()->toDateString(),
-            'proof' => UploadedFile::fake()->image('lunas.jpg'),
+            'proof' => UploadedFile::fake()->create('lunas.pdf', 100, 'application/pdf'),
         ])->assertRedirect();
 
         // 6. Admin kirim pengumuman manual ke Penari -> tercatat di push_logs & tidak bisa diakses non-admin
@@ -1249,5 +1260,47 @@ class SystemFeaturesTest extends TestCase
             'endpoint' => 'https://push.example.test/penari-device',
         ])->assertOk();
         $this->assertSame(0, PushSubscription::where('user_id', $penari->id)->count());
+    }
+
+    public function test_web_push_test_self_reports_push_server_error_and_avoids_localhost_vapid_subject(): void
+    {
+        config(['app.url' => 'http://localhost']);
+
+        Http::fake([
+            'https://web.push.apple.com/*' => Http::response('BadJwtToken', 400),
+        ]);
+
+        $admin = $this->adminUser();
+        $ec = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
+        $details = openssl_pkey_get_details($ec);
+        $x = str_pad($details['ec']['x'], 32, "\x00", STR_PAD_LEFT);
+        $y = str_pad($details['ec']['y'], 32, "\x00", STR_PAD_LEFT);
+
+        $this->actingAs($admin)->postJson('/push/subscribe', [
+            'endpoint' => 'https://web.push.apple.com/Qtest-ios-endpoint',
+            'keys' => [
+                'p256dh' => WebPushService::base64UrlEncode("\x04" . $x . $y),
+                'auth' => WebPushService::base64UrlEncode(random_bytes(16)),
+            ],
+        ])->assertOk();
+
+        $this->actingAs($admin)->post('/push/test')
+            ->assertRedirect()
+            ->assertSessionHasErrors();
+
+        Http::assertSent(function ($req) {
+            $auth = $req->header('Authorization')[0] ?? '';
+            if (!preg_match('/vapid t=([^,]+)/', $auth, $m)) {
+                return false;
+            }
+            $parts = explode('.', $m[1]);
+            if (count($parts) !== 3) {
+                return false;
+            }
+            $claims = json_decode(WebPushService::base64UrlDecode($parts[1]), true);
+            return is_array($claims)
+                && ($claims['sub'] ?? '') === 'mailto:admin@cucuklampahijart.co-id.id'
+                && ($claims['aud'] ?? '') === 'https://web.push.apple.com';
+        });
     }
 }

@@ -98,6 +98,11 @@ class PushNotificationController extends Controller
             return back()->withErrors('Belum ada perangkat yang mengaktifkan notifikasi untuk akun ini. Klik tombol Aktifkan Notifikasi HP terlebih dahulu.');
         }
 
+        if ($res['sent'] === 0) {
+            $reason = $res['last_error'] ?: 'Push server tidak merespons sukses.';
+            return back()->withErrors("Notifikasi tes gagal dikirim ({$res['failed']} gagal, {$res['removed']} kedaluwarsa): {$reason}");
+        }
+
         return back()->with('ok', "Notifikasi tes dikirim: {$res['sent']} berhasil, {$res['failed']} gagal.");
     }
 

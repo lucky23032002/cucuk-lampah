@@ -35,10 +35,16 @@
 
 <script>
 (() => {
+    const swUrl = '/push-sw.js';
+    let swReadyPromise = null;
     if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-            navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
-        });
+        swReadyPromise = navigator.serviceWorker
+            .register(swUrl, { scope: '/', updateViaCache: 'none' })
+            .then((reg) => {
+                reg.update().catch(() => {});
+                return navigator.serviceWorker.ready;
+            })
+            .catch(() => navigator.serviceWorker.ready.catch(() => null));
     }
 
     const silentInstall = @json($silentInstall);
@@ -150,6 +156,14 @@
     });
 
     @auth
+    @php
+        $initialPushKey = '';
+        try {
+            $initialPushKey = app(\App\Services\WebPushService::class)->getPublicKey();
+        } catch (\Throwable $e) {
+            $initialPushKey = '';
+        }
+    @endphp
     const pushBtn = document.getElementById('sidebarPushBtn');
     const pushBtnLabel = document.getElementById('sidebarPushBtnLabel');
     const pushBtnBadge = document.getElementById('sidebarPushBtnBadge');
@@ -169,6 +183,21 @@
             outputArray[i] = rawData.charCodeAt(i);
         }
         return outputArray;
+    }
+
+    function sameApplicationServerKey(existingKeyBuffer, targetB64) {
+        if (!existingKeyBuffer || !targetB64) return true;
+        try {
+            const a = new Uint8Array(existingKeyBuffer);
+            const b = urlBase64ToUint8Array(targetB64);
+            if (a.length !== b.length) return false;
+            for (let i = 0; i < a.length; i++) {
+                if (a[i] !== b[i]) return false;
+            }
+            return true;
+        } catch (_) {
+            return true;
+        }
     }
 
     function updatePushUi(isSubscribed, deviceCount, blockedMsg = null) {
@@ -215,7 +244,15 @@
         }
     }
 
-    let cachedPublicKey = '';
+    let cachedPublicKey = @json($initialPushKey);
+
+    async function getActiveRegistration() {
+        if (swReadyPromise) {
+            const reg = await swReadyPromise;
+            if (reg) return reg;
+        }
+        return navigator.serviceWorker.ready;
+    }
 
     async function syncPushState() {
         if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
@@ -228,15 +265,19 @@
         }
 
         try {
-            const reg = await navigator.serviceWorker.ready;
-            const sub = await reg.pushManager.getSubscription();
+            const reg = await getActiveRegistration();
+            let sub = await reg.pushManager.getSubscription();
+            if (sub && cachedPublicKey && !sameApplicationServerKey(sub.options?.applicationServerKey, cachedPublicKey)) {
+                try { await sub.unsubscribe(); } catch (_) {}
+                sub = null;
+            }
             const qs = sub?.endpoint ? ('?endpoint=' + encodeURIComponent(sub.endpoint)) : '';
             const res = await fetch(@json(route('push.status')) + qs, {
                 headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             });
             if (!res.ok) return;
             const data = await res.json();
-            cachedPublicKey = data.public_key || '';
+            cachedPublicKey = data.public_key || cachedPublicKey;
 
             if (Notification.permission === 'denied') {
                 updatePushUi(false, data.device_count, 'Izin notifikasi diblokir browser');
@@ -272,15 +313,17 @@
             return;
         }
 
-        const permission = await Notification.requestPermission();
-        if (permission !== 'granted') {
-            alert('Izin notifikasi ditolak/diblokir. Aktifkan izin notifikasi pada pengaturan browser untuk situs ini.');
-            syncPushState();
-            return;
-        }
-
         try {
-            const reg = await navigator.serviceWorker.ready;
+            const permission = Notification.permission === 'granted'
+                ? 'granted'
+                : await Notification.requestPermission();
+            if (permission !== 'granted') {
+                alert('Izin notifikasi ditolak/diblokir. Aktifkan izin notifikasi di Pengaturan iPhone/browser untuk aplikasi ini.');
+                syncPushState();
+                return;
+            }
+
+            const reg = await getActiveRegistration();
             if (!cachedPublicKey) {
                 const statusRes = await fetch(@json(route('push.status')), { headers: { 'Accept': 'application/json' } });
                 const statusData = await statusRes.json();
@@ -292,6 +335,10 @@
             }
 
             let sub = await reg.pushManager.getSubscription();
+            if (sub && !sameApplicationServerKey(sub.options?.applicationServerKey, cachedPublicKey)) {
+                try { await sub.unsubscribe(); } catch (_) {}
+                sub = null;
+            }
             if (!sub) {
                 sub = await reg.pushManager.subscribe({
                     userVisibleOnly: true,
@@ -320,13 +367,13 @@
                 profileHint.textContent = 'Berhasil! Perangkat ini siap menerima notifikasi jadwal, booking, honor & pengumuman.';
             }
         } catch (err) {
-            alert('Gagal mengaktifkan notifikasi: ' + (err?.message || 'periksa koneksi HTTPS Anda.'));
+            alert('Gagal mengaktifkan notifikasi: ' + (err?.message || 'periksa koneksi HTTPS & izin browser Anda.'));
         }
     }
 
     async function unsubscribePush() {
         try {
-            const reg = await navigator.serviceWorker.ready;
+            const reg = await getActiveRegistration();
             const sub = await reg.pushManager.getSubscription();
             if (sub) {
                 await fetch(@json(route('push.unsubscribe')), {

@@ -15,7 +15,7 @@ class WebPushService
 
     public function sendToUserIds(array $userIds, string $title, string $body, string $url = '/dashboard', ?string $tag = null): array
     {
-        $summary = ['targeted' => 0, 'sent' => 0, 'failed' => 0, 'removed' => 0];
+        $summary = ['targeted' => 0, 'sent' => 0, 'failed' => 0, 'removed' => 0, 'last_error' => null];
         $ids = collect($userIds)->filter()->map(fn ($id) => (int) $id)->unique()->values()->all();
 
         if (empty($ids) || !Schema::hasTable('push_subscriptions')) {
@@ -31,6 +31,7 @@ class WebPushService
         $keys = $this->resolveVapidKeys();
         if (empty($keys['public']) || empty($keys['privatePem'])) {
             $summary['failed'] = $subs->count();
+            $summary['last_error'] = 'Kunci VAPID server belum tersedia / OpenSSL EC gagal.';
             return $summary;
         }
 
@@ -44,13 +45,19 @@ class WebPushService
         $subject = $this->vapidSubject();
 
         foreach ($subs as $sub) {
-            $status = $this->dispatchSingle($sub, $payload, $keys['public'], $keys['privatePem'], $subject);
-            if ($status === 'sent') {
+            $res = $this->dispatchSingle($sub, $payload, $keys['public'], $keys['privatePem'], $subject);
+            if ($res['status'] === 'sent') {
                 $summary['sent']++;
-            } elseif ($status === 'removed') {
+            } elseif ($res['status'] === 'removed') {
                 $summary['removed']++;
+                if (!empty($res['error'])) {
+                    $summary['last_error'] = $res['error'];
+                }
             } else {
                 $summary['failed']++;
+                if (!empty($res['error'])) {
+                    $summary['last_error'] = $res['error'];
+                }
             }
         }
 
@@ -279,17 +286,17 @@ class WebPushService
         );
     }
 
-    private function dispatchSingle(PushSubscription $sub, string $payloadJson, string $publicKeyB64, string $privatePem, string $subject): string
+    private function dispatchSingle(PushSubscription $sub, string $payloadJson, string $publicKeyB64, string $privatePem, string $subject): array
     {
         try {
             $body = $this->encryptPayload($payloadJson, $sub->p256dh, $sub->auth);
             if ($body === null) {
-                return 'failed';
+                return ['status' => 'failed', 'error' => 'Gagal mengenkripsi payload Web Push (OpenSSL).'];
             }
 
             $jwt = $this->buildVapidJwt($sub->endpoint, $publicKeyB64, $privatePem, $subject);
             if ($jwt === null) {
-                return 'failed';
+                return ['status' => 'failed', 'error' => 'Gagal menandatangani token VAPID JWT.'];
             }
 
             $res = Http::timeout(10)
@@ -304,24 +311,25 @@ class WebPushService
 
             if ($res->successful()) {
                 $sub->forceFill(['last_used_at' => now()])->saveQuietly();
-                return 'sent';
+                return ['status' => 'sent', 'error' => null];
             }
 
             if (in_array($res->status(), [404, 410], true)) {
                 $sub->delete();
-                return 'removed';
+                return ['status' => 'removed', 'error' => 'Token perangkat sudah kedaluwarsa (HTTP ' . $res->status() . ') dan telah dihapus. Klik Aktifkan ulang di perangkat ini.'];
             }
 
+            $detail = trim(substr($res->body(), 0, 200));
             Log::warning('WebPush delivery failed', [
                 'subscription_id' => $sub->id,
                 'status' => $res->status(),
-                'body' => substr($res->body(), 0, 250),
+                'body' => $detail,
             ]);
 
-            return 'failed';
+            return ['status' => 'failed', 'error' => 'Push server menolak (HTTP ' . $res->status() . ($detail ? ": {$detail}" : '') . ')'];
         } catch (\Throwable $e) {
             Log::warning('WebPush exception: ' . $e->getMessage(), ['subscription_id' => $sub->id]);
-            return 'failed';
+            return ['status' => 'failed', 'error' => $e->getMessage()];
         }
     }
 
@@ -486,8 +494,22 @@ class WebPushService
 
     private function vapidSubject(): string
     {
-        $host = parse_url((string) config('app.url', 'https://cucuklampahijart.co-id.id'), PHP_URL_HOST) ?: 'cucuklampahijart.co-id.id';
-        return 'mailto:admin@' . $host;
+        $isPublicHost = static fn (?string $host): bool => is_string($host)
+            && $host !== ''
+            && str_contains($host, '.')
+            && !in_array(strtolower($host), ['localhost', '127.0.0.1'], true);
+
+        $appHost = parse_url((string) config('app.url', ''), PHP_URL_HOST);
+        if ($isPublicHost($appHost)) {
+            return 'mailto:admin@' . $appHost;
+        }
+
+        $reqHost = app()->runningInConsole() ? null : request()?->getHost();
+        if ($isPublicHost($reqHost)) {
+            return 'mailto:admin@' . $reqHost;
+        }
+
+        return 'mailto:admin@cucuklampahijart.co-id.id';
     }
 
     private static function hkdfExpand(string $prk, string $info, int $length): string

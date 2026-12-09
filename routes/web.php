@@ -32,6 +32,14 @@ Route::get('/sw.js', function () use ($resolvePwaAsset) {
         'Cache-Control' => 'no-cache, no-store, must-revalidate',
     ]);
 })->name('pwa.sw');
+Route::get('/push-sw.js', function () use ($resolvePwaAsset) {
+    $path = $resolvePwaAsset('sw.js');
+    return response(file_get_contents($path), 200, [
+        'Content-Type' => 'application/javascript; charset=UTF-8',
+        'Service-Worker-Allowed' => '/',
+        'Cache-Control' => 'no-cache, no-store, must-revalidate',
+    ]);
+})->name('pwa.push-sw');
 Route::get('/images/pwa/{file}', function (string $file) use ($resolvePwaAsset) {
     abort_unless(in_array($file, ['icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'], true), 404);
     $path = $resolvePwaAsset('images/pwa/' . $file);

@@ -490,5 +490,6 @@
             </div>
         </div>
     </footer>
+@include('partials.pwa', ['silentInstall' => true])
 </body>
 </html>

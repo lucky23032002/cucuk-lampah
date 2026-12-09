@@ -1,3 +1,5 @@
+@php $silentInstall = !empty($silentInstall); @endphp
+@unless($silentInstall)
 <div id="pwaInstallBanner" class="fixed bottom-4 left-4 right-4 z-50 mx-auto hidden max-w-md rounded-2xl border border-amber-400/40 bg-kraton-950 p-4 text-white shadow-2xl shadow-black/50 sm:left-auto sm:right-5">
     <div class="flex items-start gap-3">
         <img src="{{ asset('images/pwa/icon-192.png') }}" alt="Cucuk Lampah" class="h-11 w-11 shrink-0 rounded-xl border border-amber-400/50 bg-kraton-950 object-cover">
@@ -29,6 +31,7 @@
         <button type="button" id="pwaIosCloseBtn" class="btn btn-gold mt-5 w-full">Mengerti</button>
     </div>
 </div>
+@endunless
 
 <script>
 (() => {
@@ -37,6 +40,9 @@
             navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
         });
     }
+
+    const silentInstall = @json($silentInstall);
+    if (silentInstall) return;
 
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
     const ua = window.navigator.userAgent || '';

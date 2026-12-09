@@ -1113,6 +1113,11 @@ class SystemFeaturesTest extends TestCase
             ->assertSee('apple-mobile-web-app-capable', false)
             ->assertSee('/sw.js', false);
 
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('/manifest.webmanifest', false)
+            ->assertSee('/sw.js', false);
+
         // User yang sudah login diarahkan ke /dashboard saat membuka start_url /login
         $this->actingAs($admin)->get('/login')->assertRedirect('/dashboard');
     }

@@ -4,27 +4,37 @@ use App\Http\Middleware\{Role, TrackUserActivity};
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PublicController::class, 'companyProfile'])->name('home');
-Route::get('/manifest.webmanifest', function () {
-    $path = public_path('manifest.webmanifest');
-    abort_unless(is_file($path), 404);
+$resolvePwaAsset = function (string $relative): string {
+    $candidates = [
+        public_path($relative),
+        base_path('public' . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, ltrim($relative, '/'))),
+    ];
+    foreach ($candidates as $candidate) {
+        if (is_file($candidate)) {
+            return $candidate;
+        }
+    }
+    abort(404);
+};
+
+Route::get('/manifest.webmanifest', function () use ($resolvePwaAsset) {
+    $path = $resolvePwaAsset('manifest.webmanifest');
     return response(file_get_contents($path), 200, [
         'Content-Type' => 'application/manifest+json; charset=UTF-8',
         'Cache-Control' => 'public, max-age=3600',
     ]);
 })->name('pwa.manifest');
-Route::get('/sw.js', function () {
-    $path = public_path('sw.js');
-    abort_unless(is_file($path), 404);
+Route::get('/sw.js', function () use ($resolvePwaAsset) {
+    $path = $resolvePwaAsset('sw.js');
     return response(file_get_contents($path), 200, [
         'Content-Type' => 'application/javascript; charset=UTF-8',
         'Service-Worker-Allowed' => '/',
         'Cache-Control' => 'no-cache, no-store, must-revalidate',
     ]);
 })->name('pwa.sw');
-Route::get('/images/pwa/{file}', function (string $file) {
+Route::get('/images/pwa/{file}', function (string $file) use ($resolvePwaAsset) {
     abort_unless(in_array($file, ['icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'], true), 404);
-    $path = public_path('images/pwa/' . $file);
-    abort_unless(is_file($path), 404);
+    $path = $resolvePwaAsset('images/pwa/' . $file);
     return response()->file($path, [
         'Content-Type' => 'image/png',
         'Cache-Control' => 'public, max-age=604800',

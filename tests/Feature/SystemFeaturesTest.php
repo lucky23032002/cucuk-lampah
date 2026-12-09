@@ -1087,4 +1087,33 @@ class SystemFeaturesTest extends TestCase
             ->assertSee('SS IG Foto')
             ->assertSee('SS IG Video');
     }
+
+    public function test_pwa_manifest_service_worker_icons_and_meta_tags_are_available(): void
+    {
+        $admin = $this->adminUser();
+
+        $this->get('/manifest.webmanifest')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/manifest+json; charset=UTF-8')
+            ->assertJsonPath('start_url', '/login')
+            ->assertJsonPath('display', 'standalone');
+
+        $this->get('/sw.js')
+            ->assertOk()
+            ->assertHeader('Service-Worker-Allowed', '/')
+            ->assertSee('cucuk-lampah-pwa-v1', false);
+
+        $this->get('/images/pwa/icon-192.png')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/png');
+
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('/manifest.webmanifest', false)
+            ->assertSee('apple-mobile-web-app-capable', false)
+            ->assertSee('/sw.js', false);
+
+        // User yang sudah login diarahkan ke /dashboard saat membuka start_url /login
+        $this->actingAs($admin)->get('/login')->assertRedirect('/dashboard');
+    }
 }

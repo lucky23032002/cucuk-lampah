@@ -150,5 +150,6 @@
         </p>
     </main>
 </div>
+@include('partials.pwa')
 </body>
 </html>

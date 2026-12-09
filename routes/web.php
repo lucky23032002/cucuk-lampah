@@ -4,6 +4,32 @@ use App\Http\Middleware\{Role, TrackUserActivity};
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PublicController::class, 'companyProfile'])->name('home');
+Route::get('/manifest.webmanifest', function () {
+    $path = public_path('manifest.webmanifest');
+    abort_unless(is_file($path), 404);
+    return response(file_get_contents($path), 200, [
+        'Content-Type' => 'application/manifest+json; charset=UTF-8',
+        'Cache-Control' => 'public, max-age=3600',
+    ]);
+})->name('pwa.manifest');
+Route::get('/sw.js', function () {
+    $path = public_path('sw.js');
+    abort_unless(is_file($path), 404);
+    return response(file_get_contents($path), 200, [
+        'Content-Type' => 'application/javascript; charset=UTF-8',
+        'Service-Worker-Allowed' => '/',
+        'Cache-Control' => 'no-cache, no-store, must-revalidate',
+    ]);
+})->name('pwa.sw');
+Route::get('/images/pwa/{file}', function (string $file) {
+    abort_unless(in_array($file, ['icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'], true), 404);
+    $path = public_path('images/pwa/' . $file);
+    abort_unless(is_file($path), 404);
+    return response()->file($path, [
+        'Content-Type' => 'image/png',
+        'Cache-Control' => 'public, max-age=604800',
+    ]);
+})->name('pwa.icon');
 Route::get('/sitemap.xml', [PublicController::class, 'sitemap'])->name('sitemap');
 Route::get('/robots.txt', [PublicController::class, 'robots'])->name('robots');
 Route::get('/storage/{path}', function (string $path) {

@@ -95,6 +95,13 @@
                     </span>
                     <span class="batik-profile-arrow text-amber-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
                 </a>
+                <button type="button" id="sidebarPwaInstallBtn" class="batik-profile-link bg-batik-menu-hover mt-2 hidden w-full items-center justify-between rounded-xl border border-amber-400/35 bg-amber-950/40 px-3.5 py-2.5 text-left text-xs font-semibold text-amber-200 shadow-inner transition hover:border-amber-300/60 hover:text-amber-100">
+                    <span class="flex items-center gap-2.5">
+                        <svg class="h-4 w-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3"/></svg>
+                        Install Aplikasi HP
+                    </span>
+                    <span class="batik-profile-arrow text-amber-400">📲</span>
+                </button>
             </div>
         </nav>
 
@@ -327,5 +334,6 @@ window.setNavTheme = function (theme) {
 };
 </script>
 @stack('scripts')
+@include('partials.pwa')
 </body>
 </html>

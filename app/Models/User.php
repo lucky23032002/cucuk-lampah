@@ -48,6 +48,7 @@ class User extends Authenticatable
     }
     public function assignments() { return $this->hasMany(InvoiceTeam::class); }
     public function activityLogs() { return $this->hasMany(ActivityLog::class); }
+    public function pushSubscriptions() { return $this->hasMany(PushSubscription::class); }
 
     public function isOnline(int $minutes = 5): bool
     {

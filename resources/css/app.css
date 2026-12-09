@@ -196,6 +196,23 @@ html[data-nav-theme="light"] .batik-profile-arrow {
     color: #9a6515;
 }
 
+html[data-nav-theme="light"] #sidebarPushBtn {
+    border-color: rgba(5, 150, 105, 0.35);
+    background-color: rgba(209, 250, 229, 0.72);
+    color: #065f46;
+}
+
+html[data-nav-theme="light"] #sidebarPushBtn:hover {
+    border-color: rgba(5, 150, 105, 0.6);
+    background-color: rgba(167, 243, 208, 0.8);
+    color: #064e3b;
+}
+
+html[data-nav-theme="light"] #sidebarPushBtn svg,
+html[data-nav-theme="light"] #sidebarPushBtnBadge {
+    color: #047857;
+}
+
 html[data-nav-theme="light"] .batik-sidebar-footer {
     background-color: rgba(176, 122, 28, 0.06);
 }

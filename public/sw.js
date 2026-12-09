@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cucuk-lampah-pwa-v1';
+const CACHE_NAME = 'cucuk-lampah-pwa-v2';
 const STATIC_ASSETS = [
   '/images/pwa/icon-180.png',
   '/images/pwa/icon-192.png',
@@ -82,4 +82,48 @@ self.addEventListener('fetch', (event) => {
       })
     );
   }
+});
+
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch (_) {
+    payload = { body: event.data ? event.data.text() : '' };
+  }
+
+  const title = payload.title || 'Cucuk Lampah · IJ Art';
+  const options = {
+    body: payload.body || 'Ada pembaruan baru di aplikasi Cucuk Lampah.',
+    icon: '/images/pwa/icon-192.png',
+    badge: '/images/pwa/icon-192.png',
+    tag: payload.tag || 'cucuk-lampah-notif',
+    renotify: true,
+    data: { url: payload.url || '/dashboard' },
+  };
+
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetPath = (event.notification.data && event.notification.data.url) ? event.notification.data.url : '/dashboard';
+  const targetUrl = new URL(targetPath, self.location.origin).href;
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) {
+          client.focus();
+          if ('navigate' in client) {
+            return client.navigate(targetUrl);
+          }
+          return client;
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+    })
+  );
 });

@@ -57,5 +57,30 @@
             <button class="btn w-full sm:w-auto">Perbarui Password</button>
         </form>
     </div>
+
+    <div class="card p-6 lg:col-span-2">
+        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-stone-100 pb-4">
+            <div>
+                <h2 class="h2">Notifikasi HP (Push Notification)</h2>
+                <p class="mt-1 text-xs text-stone-500">Aktifkan notifikasi agar jadwal tugas, booking terverifikasi, pengingat H-1, honor, dan pengumuman admin langsung muncul di layar HP perangkat ini.</p>
+            </div>
+            <span id="profilePushStatusBadge" class="badge bg-stone-100 text-stone-600">Memeriksa perangkat...</span>
+        </div>
+
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-4">
+            <div class="space-y-1 text-xs text-stone-600">
+                <p>Perangkat terdaftar untuk akun Anda: <b id="profilePushDeviceCount" class="text-stone-900">{{ \Illuminate\Support\Facades\Schema::hasTable('push_subscriptions') ? $user->pushSubscriptions()->count() : 0 }}</b> perangkat</p>
+                <p id="profilePushHint" class="text-stone-400">Khusus pengguna iPhone/iPad (iOS 16.4+), pasang dulu aplikasi lewat Safari → Bagikan (↑) → Tambah ke Layar Utama, lalu buka dari ikonnya.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="profilePushEnableBtn" class="btn btn-gold btn-sm">🔔 Aktifkan di Perangkat Ini</button>
+                <button type="button" id="profilePushDisableBtn" class="btn btn-ghost btn-sm hidden text-red-600 hover:border-red-200 hover:bg-red-50">Nonaktifkan Perangkat Ini</button>
+                <form method="POST" action="{{ route('push.test') }}" class="inline">
+                    @csrf
+                    <button type="submit" class="btn btn-ghost btn-sm">Kirim Notif Tes</button>
+                </form>
+            </div>
+        </div>
+    </div>
 </div>
 @endsection

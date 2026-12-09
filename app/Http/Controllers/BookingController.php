@@ -2,7 +2,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\{Account, Booking, BookingSettlement, Costume, Invoice, EditorTask, Package, Partner, VendorProfile, Payment};
-use App\Services\Ledger;
+use App\Services\{Ledger, WebPushService};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{DB, Schema, Storage};
 
@@ -60,7 +60,8 @@ class BookingController extends Controller
             ? $r->file('proof')->store('booking-proofs', 'public')
             : null;
 
-        DB::transaction(function () use ($d, $package, $total, $dpAmount, $proofPath, &$code) {
+        $booking = null;
+        DB::transaction(function () use ($d, $package, $total, $dpAmount, $proofPath, &$code, &$booking) {
             $code = Booking::nextCode();
             $tokohList = Booking::parseTokohList($d['tokoh_lakon'] ?? null);
             $tokohSummary = Booking::formatTokohSummary($d['tokoh_lakon'] ?? null);
@@ -124,8 +125,12 @@ class BookingController extends Controller
             if (Schema::hasColumn('bookings', 'gmaps_url')) {
                 $bookingPayload['gmaps_url'] = $gmapsUrl !== '' ? $gmapsUrl : null;
             }
-            Booking::create($bookingPayload);
+            $booking = Booking::create($bookingPayload);
         });
+
+        if ($booking) {
+            app(WebPushService::class)->notifyAdminsNewBooking($booking);
+        }
 
         $redirect = redirect()->route('booking.create')->with('booking_success', $code);
         if ($hasConflict) {
@@ -368,6 +373,7 @@ class BookingController extends Controller
         abort_unless(auth()->user()->canAccess('booking'), 403, 'Akses hanya untuk melihat.');
         $d = $r->validate(['status' => 'required|in:diterima,ditolak', 'admin_note' => 'nullable|string']);
 
+        $previousStatus = $booking->status;
         $hasConflict = $d['status'] === 'diterima'
             && $this->hasScheduleConflict($booking->event_date->toDateString(), $booking->event_time, $booking);
 
@@ -390,6 +396,14 @@ class BookingController extends Controller
                 $this->recordBookingPayment($booking, $invoice, (int) $booking->transfer_amount);
             }
         });
+
+        if ($d['status'] === 'diterima' && $previousStatus !== 'diterima') {
+            $push = app(WebPushService::class);
+            $push->notifyBookingVerifiedToPenari($booking->fresh());
+            if ($booking->invoice) {
+                $push->notifyNewContentJobAvailable($booking->invoice);
+            }
+        }
         $message = 'Status booking diperbarui.';
         if ($hasConflict) {
             $message .= ' Peringatan: terdapat jadwal lain di tanggal/jam yang sama, pastikan penugasan tim penari tidak bentrok.';

@@ -1,5 +1,5 @@
 <?php
-use App\Http\Controllers\{ActivityController, BookingController, ClientPortalController, CostumeController, ScheduleController, AccountingController, AuthController, DashboardController, EditorController, FreelanceController, InvoiceController, PackageController, PartnerController, PaymentController, ProfileController, PublicController, ReceiptController, VendorController};
+use App\Http\Controllers\{ActivityController, BookingController, ClientPortalController, CostumeController, ScheduleController, AccountingController, AuthController, DashboardController, EditorController, FreelanceController, InvoiceController, PackageController, PartnerController, PaymentController, ProfileController, PublicController, PushNotificationController, ReceiptController, VendorController};
 use App\Http\Middleware\{Role, TrackUserActivity};
 use Illuminate\Support\Facades\Route;
 
@@ -73,6 +73,10 @@ Route::middleware(['auth', TrackUserActivity::class])->group(function () {
     Route::get('/profil', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profil', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/profil/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
+    Route::get('/push/status', [PushNotificationController::class, 'status'])->name('push.status');
+    Route::post('/push/subscribe', [PushNotificationController::class, 'subscribe'])->name('push.subscribe');
+    Route::delete('/push/subscribe', [PushNotificationController::class, 'unsubscribe'])->name('push.unsubscribe');
+    Route::post('/push/test', [PushNotificationController::class, 'testSelf'])->name('push.test');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/jadwal', [ScheduleController::class, 'index'])->name('schedules.index');
     Route::post('/jadwal/reminders/send', [ScheduleController::class, 'sendReminders'])->name('schedules.reminders.send');
@@ -104,6 +108,8 @@ Route::middleware(['auth', TrackUserActivity::class])->group(function () {
 
     Route::middleware(Role::class . ':freelance')->group(function () {
         Route::resource('freelance', FreelanceController::class)->parameters(['freelance' => 'user']);
+        Route::get('notifikasi-tim', [PushNotificationController::class, 'index'])->name('notifications.index');
+        Route::post('notifikasi-tim', [PushNotificationController::class, 'send'])->name('notifications.send');
     });
 
     Route::middleware(Role::class . ':activity')->group(function () {

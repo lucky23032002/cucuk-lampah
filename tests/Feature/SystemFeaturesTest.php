@@ -2,7 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Models\{Account, Booking, BookingSettlement, Costume, EditorTask, Invoice, InvoiceTeam, Package, Testimonial, User, VendorProfile, WaReminder};
+use App\Models\{Account, Booking, BookingSettlement, Costume, EditorTask, Invoice, InvoiceTeam, Package, PushLog, PushSubscription, Testimonial, User, VendorProfile, WaReminder};
+use App\Services\{WebPushService, WhatsAppService};
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -1101,7 +1102,8 @@ class SystemFeaturesTest extends TestCase
         $this->get('/sw.js')
             ->assertOk()
             ->assertHeader('Service-Worker-Allowed', '/')
-            ->assertSee('cucuk-lampah-pwa-v1', false);
+            ->assertSee('cucuk-lampah-pwa-v2', false)
+            ->assertSee("addEventListener('push'", false);
 
         $this->get('/images/pwa/icon-192.png')
             ->assertOk()
@@ -1120,5 +1122,132 @@ class SystemFeaturesTest extends TestCase
 
         // User yang sudah login diarahkan ke /dashboard saat membuka start_url /login
         $this->actingAs($admin)->get('/login')->assertRedirect('/dashboard');
+    }
+
+    public function test_web_push_subscriptions_automatic_triggers_and_admin_announcements(): void
+    {
+        Storage::fake('public');
+        Http::fake([
+            'https://push.example.test/*' => Http::response('', 201),
+        ]);
+
+        $admin = $this->adminUser();
+        $penari = User::create([
+            'name' => 'Penari Push',
+            'email' => 'penari.push@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'penari',
+            'roles' => ['penari'],
+            'phone' => '081277770001',
+            'is_active' => true,
+        ]);
+        $konten = User::create([
+            'name' => 'Konten Push',
+            'email' => 'konten.push@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'konten',
+            'roles' => ['konten'],
+            'phone' => '081277770002',
+            'is_active' => true,
+        ]);
+
+        $makeKeys = function (): array {
+            $ec = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
+            $details = openssl_pkey_get_details($ec);
+            $x = str_pad($details['ec']['x'], 32, "\x00", STR_PAD_LEFT);
+            $y = str_pad($details['ec']['y'], 32, "\x00", STR_PAD_LEFT);
+            return [
+                'p256dh' => WebPushService::base64UrlEncode("\x04" . $x . $y),
+                'auth' => WebPushService::base64UrlEncode(random_bytes(16)),
+            ];
+        };
+
+        $this->actingAs($admin)->get('/push/status')->assertOk()->assertJsonStructure(['public_key', 'subscribed', 'device_count']);
+        $this->actingAs($admin)->postJson('/push/subscribe', [
+            'endpoint' => 'https://push.example.test/admin-device',
+            'keys' => $makeKeys(),
+        ])->assertOk()->assertJsonPath('ok', true);
+
+        $this->actingAs($penari)->postJson('/push/subscribe', [
+            'endpoint' => 'https://push.example.test/penari-device',
+            'keys' => $makeKeys(),
+        ])->assertOk();
+
+        $this->actingAs($konten)->postJson('/push/subscribe', [
+            'endpoint' => 'https://push.example.test/konten-device',
+            'keys' => $makeKeys(),
+        ])->assertOk();
+
+        // 1. Booking baru masuk -> notif ke Admin
+        $this->post('/booking', [
+            'client_name' => 'Acara Push Test',
+            'client_phone' => '081288889999',
+            'event_date' => now()->addDay()->toDateString(),
+            'event_time' => '10:00',
+            'event_location' => 'Gedung Push',
+            'package_price' => 1000000,
+            'dp_amount' => 400000,
+            'payment_choice' => 'dp',
+        ])->assertRedirect();
+
+        Http::assertSent(fn ($req) => $req->url() === 'https://push.example.test/admin-device'
+            && str_contains($req->header('Content-Encoding')[0] ?? '', 'aes128gcm')
+            && str_contains($req->header('Authorization')[0] ?? '', 'vapid t='));
+
+        // 2. Booking diverifikasi admin -> notif ke Penari + notif Job Konten tersedia ke Konten
+        $booking = Booking::where('client_name', 'Acara Push Test')->firstOrFail();
+        $this->actingAs($admin)->put('/bookings/' . $booking->id, ['status' => 'diterima'])->assertRedirect();
+
+        Http::assertSent(fn ($req) => $req->url() === 'https://push.example.test/penari-device');
+        Http::assertSent(fn ($req) => $req->url() === 'https://push.example.test/konten-device');
+
+        // 3. Penari ditugaskan + jadwal diubah + honor dibayar -> notif ke Penari
+        $invoice = $booking->invoice;
+        $this->actingAs($admin)->put('/invoices/' . $invoice->id, [
+            'invoice_date' => today()->toDateString(),
+            'client_name' => 'Acara Push Test',
+            'event_date' => now()->addDay()->toDateString(),
+            'event_time' => '11:00',
+            'event_location' => 'Gedung Push Baru',
+            'items' => [['description' => '1 tokoh - Gatotkaca', 'qty' => 1, 'price' => 1000000]],
+            'team' => [['user_id' => $penari->id, 'fee' => 300000]],
+        ])->assertRedirect();
+
+        $penariMember = InvoiceTeam::where('invoice_id', $invoice->id)->where('user_id', $penari->id)->firstOrFail();
+        $this->actingAs($admin)->post("/invoices/{$invoice->id}/team/{$penariMember->id}/pay", ['method' => 'tunai'])->assertRedirect();
+
+        // 4. Pengingat H-1 -> mengirim push reminder ke Penari
+        app(WhatsAppService::class)->dispatchTomorrowReminders(now()->addDay()->toDateString());
+
+        // 5. Client upload pelunasan -> notif ke Admin
+        $this->post('/cek-booking/pelunasan', [
+            'code' => $booking->code,
+            'phone' => '081288889999',
+            'amount' => 600000,
+            'paid_at' => today()->toDateString(),
+            'proof' => UploadedFile::fake()->image('lunas.jpg'),
+        ])->assertRedirect();
+
+        // 6. Admin kirim pengumuman manual ke Penari -> tercatat di push_logs & tidak bisa diakses non-admin
+        $this->actingAs($penari)->get('/notifikasi-tim')->assertForbidden();
+        $this->actingAs($admin)->post('/notifikasi-tim', [
+            'target_group' => 'penari',
+            'title' => 'Briefing Besok Pagi',
+            'body' => 'Mohon hadir 1 jam sebelum acara.',
+            'url' => '/jadwal',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('push_logs', [
+            'title' => 'Briefing Besok Pagi',
+            'target_group' => 'penari',
+            'recipients_count' => 1,
+            'delivered_count' => 1,
+        ]);
+
+        // 7. Unsubscribe perangkat
+        $this->actingAs($penari)->deleteJson('/push/subscribe', [
+            'endpoint' => 'https://push.example.test/penari-device',
+        ])->assertOk();
+        $this->assertSame(0, PushSubscription::where('user_id', $penari->id)->count());
     }
 }

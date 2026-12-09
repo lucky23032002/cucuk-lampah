@@ -86,6 +86,7 @@ class WhatsAppService
 
             foreach ($dancers as $member) {
                 $dancer = $member->user;
+                app(WebPushService::class)->notifyTomorrowDancerReminder($invoice, $dancer, $date->toDateString());
                 $phone = Invoice::waNumber($dancer->phone);
                 if ($phone === '') {
                     $counts['skipped']++;

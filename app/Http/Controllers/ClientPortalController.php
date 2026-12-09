@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\{Booking, BookingSettlement, Invoice, Testimonial, User, VendorProfile};
+use App\Services\WebPushService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\URL;
 
@@ -80,7 +81,7 @@ class ClientPortalController extends Controller
 
         $proofPath = $r->file('proof')->store('booking-settlements', 'public');
 
-        BookingSettlement::create([
+        $settlement = BookingSettlement::create([
             'booking_id' => $booking->id,
             'amount' => $amount,
             'paid_at' => $d['paid_at'],
@@ -88,6 +89,8 @@ class ClientPortalController extends Controller
             'client_note' => $d['client_note'] ?? null,
             'status' => 'menunggu_verifikasi',
         ]);
+
+        app(WebPushService::class)->notifyAdminsSettlementUploaded($booking, $settlement);
 
         return redirect()->route('booking.status', ['code' => $booking->code, 'phone' => $phone])
             ->with('ok', 'Bukti pembayaran berhasil dikirim dan sedang menunggu verifikasi admin.');

@@ -2,7 +2,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\{Account, Booking, Costume, EditorTask, Invoice, InvoiceTeam, JournalEntry, Partner, Payment, User};
-use App\Services\Ledger;
+use App\Services\{Ledger, WebPushService};
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\{DB, Schema};
@@ -108,6 +108,7 @@ class InvoiceController extends Controller
         $e = Ledger::post(today()->toDateString(), "Honor {$member->role_label} {$member->user->name} - {$invoice->number}",
             [['5101', $fee, 0], [$r->input('method') === 'transfer' ? '1102' : '1101', 0, $fee]], 'team_fee', $member->id);
         $member->update(['paid_at' => today(), 'journal_entry_id' => $e->id]);
+        app(WebPushService::class)->notifyTeamPaid($invoice, $member);
         return back()->with('ok', 'Honor dibayar & dijurnal.');
     }
 
@@ -311,6 +312,14 @@ class InvoiceController extends Controller
             );
         }
 
+        $wasUpdate = (bool) $invoice;
+        $oldPenariIds = $invoice
+            ? $invoice->team()->where('role', 'penari')->pluck('user_id')->map(fn ($id) => (int) $id)->unique()->all()
+            : [];
+        $oldDate = $invoice?->event_date?->toDateString();
+        $oldTime = Invoice::normalizeEventTime($invoice?->event_time);
+        $oldLocation = trim((string) ($invoice?->event_location ?? ''));
+
         $proofPath = (!$invoice && $payAmount > 0 && $r->hasFile('proof'))
             ? $r->file('proof')->store('proofs', 'public')
             : null;
@@ -380,6 +389,31 @@ class InvoiceController extends Controller
                 }
             }
         });
+
+        $currentPenariIds = $invoice->team()->where('role', 'penari')->pluck('user_id')->map(fn ($id) => (int) $id)->unique()->all();
+        $newlyAssignedPenariIds = array_values(array_diff($currentPenariIds, $oldPenariIds));
+        $push = app(WebPushService::class);
+        $isScheduled = Invoice::scheduled()->whereKey($invoice->id)->exists();
+
+        if (!empty($newlyAssignedPenariIds) && $isScheduled) {
+            $push->notifyPenariAssigned($invoice, $newlyAssignedPenariIds);
+        }
+
+        if ($wasUpdate && $isScheduled) {
+            $newDate = $invoice->event_date?->toDateString();
+            $newTime = Invoice::normalizeEventTime($invoice->event_time);
+            $newLocation = trim((string) ($invoice->event_location ?? ''));
+            $scheduleChanged = ($newDate !== $oldDate) || ($newTime !== $oldTime) || ($newLocation !== $oldLocation);
+            $keptPenariIds = array_values(array_intersect($currentPenariIds, $oldPenariIds));
+            if ($scheduleChanged && !empty($keptPenariIds)) {
+                $push->notifyAssignedPenariScheduleChanged($invoice, $keptPenariIds);
+            }
+        }
+
+        if (!$wasUpdate && $isScheduled) {
+            $push->notifyNewContentJobAvailable($invoice);
+        }
+
         return $invoice;
     }
 

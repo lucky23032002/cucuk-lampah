@@ -35,12 +35,16 @@ class User extends Authenticatable
     }
     public function hasRole(string $role): bool { return in_array($role,$this->roles,true); }
     public function canAccess(string $module): bool {
+        if ($module === 'notifications') {
+            return $this->isOwner();
+        }
         foreach($this->roles as $role) {
             $a=self::ACCESS[$role]??[];
             if(in_array('*',$a,true)||in_array($module,$a,true)) return true;
         }
         return false;
     }
+    public function isOwner(): bool { return $this->hasRole('owner'); }
     public function isEditor(): bool { return $this->hasRole('konten') || $this->hasRole('editor_foto') || $this->hasRole('editor_video'); }
     public function isAdmin(): bool { return $this->hasRole('owner') || $this->hasRole('admin'); }
     public function getRoleLabelAttribute(): string {

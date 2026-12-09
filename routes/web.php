@@ -116,6 +116,9 @@ Route::middleware(['auth', TrackUserActivity::class])->group(function () {
 
     Route::middleware(Role::class . ':freelance')->group(function () {
         Route::resource('freelance', FreelanceController::class)->parameters(['freelance' => 'user']);
+    });
+
+    Route::middleware(Role::class . ':notifications')->group(function () {
         Route::get('notifikasi-tim', [PushNotificationController::class, 'index'])->name('notifications.index');
         Route::post('notifikasi-tim', [PushNotificationController::class, 'send'])->name('notifications.send');
     });

@@ -1303,4 +1303,42 @@ class SystemFeaturesTest extends TestCase
                 && ($claims['aud'] ?? '') === 'https://web.push.apple.com';
         });
     }
+
+    public function test_notifikasi_tim_menu_and_routes_are_restricted_to_owner_only(): void
+    {
+        $owner = $this->adminUser();
+        $adminRole = User::create([
+            'name' => 'Admin Biasa',
+            'email' => 'admin.biasa@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'admin',
+            'roles' => ['admin'],
+            'is_active' => true,
+        ]);
+        $penari = User::create([
+            'name' => 'Penari Biasa',
+            'email' => 'penari.biasa@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'penari',
+            'roles' => ['penari'],
+            'is_active' => true,
+        ]);
+
+        // Owner melihat menu & dapat membuka/mengirim notifikasi tim
+        $this->actingAs($owner)->get('/dashboard')->assertOk()->assertSee('Notifikasi Tim');
+        $this->actingAs($owner)->get('/notifikasi-tim')->assertOk();
+
+        // Admin biasa tidak melihat menu Notifikasi Tim & ditolak 403 saat akses langsung
+        $this->actingAs($adminRole)->get('/dashboard')->assertOk()->assertDontSee('Notifikasi Tim');
+        $this->actingAs($adminRole)->get('/notifikasi-tim')->assertForbidden();
+        $this->actingAs($adminRole)->post('/notifikasi-tim', [
+            'target_group' => 'all',
+            'title' => 'Tes Admin',
+            'body' => 'Seharusnya ditolak',
+        ])->assertForbidden();
+
+        // Penari tidak melihat menu & ditolak 403
+        $this->actingAs($penari)->get('/dashboard')->assertOk()->assertDontSee('Notifikasi Tim');
+        $this->actingAs($penari)->get('/notifikasi-tim')->assertForbidden();
+    }
 }

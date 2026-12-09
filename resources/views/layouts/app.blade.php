@@ -31,7 +31,7 @@
         ['Price List', 'packages.index', 'package', 'tag', 'packages*'],
         ['Partner', 'partners.index', 'partner', 'handshake', 'partners*'],
         ['Anggota Tim', 'freelance.index', 'freelance', 'users', 'freelance*'],
-        ['Notifikasi Tim', 'notifications.index', 'freelance', 'bell', 'notifications*'],
+        ['Notifikasi Tim', 'notifications.index', 'notifications', 'bell', 'notifications*'],
         ['Aktivitas Tim', 'activities.index', 'activity', 'pulse', 'activities*'],
         ['Accounting', 'accounting.index', 'accounting', 'chart', 'accounting*'],
         ['Settings', 'vendor.edit', 'vendor', 'cog', 'vendor*'],

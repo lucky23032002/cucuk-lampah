@@ -108,7 +108,7 @@ class PushNotificationController extends Controller
 
     public function index(Request $r)
     {
-        abort_unless($r->user()->isAdmin(), 403);
+        abort_unless($r->user()->isOwner(), 403);
 
         $crewQuery = User::where('is_active', true)
             ->whereNotIn('role', ['owner', 'admin'])
@@ -131,7 +131,7 @@ class PushNotificationController extends Controller
 
     public function send(Request $r, WebPushService $push)
     {
-        abort_unless($r->user()->isAdmin(), 403);
+        abort_unless($r->user()->isOwner(), 403);
 
         $d = $r->validate([
             'target_group' => 'required|in:all,penari,konten,selected',

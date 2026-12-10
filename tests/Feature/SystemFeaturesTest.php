@@ -1341,4 +1341,49 @@ class SystemFeaturesTest extends TestCase
         $this->actingAs($penari)->get('/dashboard')->assertOk()->assertDontSee('Notifikasi Tim');
         $this->actingAs($penari)->get('/notifikasi-tim')->assertForbidden();
     }
+
+    public function test_notifikasi_tim_history_is_paginated_into_numbered_pages(): void
+    {
+        $owner = $this->adminUser();
+
+        for ($i = 1; $i <= 25; $i++) {
+            PushLog::create([
+                'sent_by' => $owner->id,
+                'target_group' => 'all',
+                'title' => sprintf('Pengumuman Ke-%02d', $i),
+                'body' => 'Isi pengumuman ke-' . $i,
+                'url' => '/dashboard',
+                'recipients_count' => 3,
+                'delivered_count' => 2,
+                'failed_count' => 0,
+            ]);
+        }
+
+        // Halaman 1 menampilkan 10 terbaru (25..16) & link halaman 2, 3
+        $this->actingAs($owner)->get('/notifikasi-tim')
+            ->assertOk()
+            ->assertSee('Hal. 1 / 3 · 25 total')
+            ->assertSee('Pengumuman Ke-25')
+            ->assertSee('Pengumuman Ke-16')
+            ->assertDontSee('Pengumuman Ke-15')
+            ->assertSee('?page=2', false)
+            ->assertSee('?page=3', false);
+
+        // Halaman 2 menampilkan item 15..06
+        $this->actingAs($owner)->get('/notifikasi-tim?page=2')
+            ->assertOk()
+            ->assertSee('Hal. 2 / 3 · 25 total')
+            ->assertSee('Pengumuman Ke-15')
+            ->assertSee('Pengumuman Ke-06')
+            ->assertDontSee('Pengumuman Ke-16')
+            ->assertDontSee('Pengumuman Ke-05');
+
+        // Halaman 3 menampilkan item 05..01
+        $this->actingAs($owner)->get('/notifikasi-tim?page=3')
+            ->assertOk()
+            ->assertSee('Hal. 3 / 3 · 25 total')
+            ->assertSee('Pengumuman Ke-05')
+            ->assertSee('Pengumuman Ke-01')
+            ->assertDontSee('Pengumuman Ke-06');
+    }
 }

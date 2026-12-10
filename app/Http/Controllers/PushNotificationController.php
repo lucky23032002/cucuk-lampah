@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\{ActivityLog, PushLog, PushSubscription, User};
 use App\Services\WebPushService;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Schema;
 
 class PushNotificationController extends Controller
@@ -120,8 +121,8 @@ class PushNotificationController extends Controller
 
         $crew = $crewQuery->get()->reject(fn (User $u) => $u->isAdmin())->values();
         $logs = Schema::hasTable('push_logs')
-            ? PushLog::with('sender')->latest('id')->take(25)->get()
-            : collect();
+            ? PushLog::with('sender')->latest('id')->paginate(10)->withQueryString()
+            : new LengthAwarePaginator([], 0, 10);
 
         $activeCrewCount = $crew->filter(fn ($u) => (int) ($u->push_subscriptions_count ?? 0) > 0)->count();
         $totalDeviceCount = Schema::hasTable('push_subscriptions') ? PushSubscription::count() : 0;

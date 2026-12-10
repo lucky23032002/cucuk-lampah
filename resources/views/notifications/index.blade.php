@@ -108,9 +108,14 @@
 
     <div class="lg:col-span-7">
         <div class="card overflow-hidden">
-            <div class="border-b border-stone-100 bg-stone-50/60 px-5 py-4">
-                <h2 class="h2">Riwayat Pengumuman Terkirim</h2>
-                <p class="mt-0.5 text-xs text-stone-500">Daftar pengumuman manual yang dikirim ke HP anggota tim.</p>
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 bg-stone-50/60 px-5 py-4">
+                <div>
+                    <h2 class="h2">Riwayat Pengumuman Terkirim</h2>
+                    <p class="mt-0.5 text-xs text-stone-500">Daftar pengumuman manual yang dikirim ke HP anggota tim.</p>
+                </div>
+                @if($logs->total() > 0)
+                    <span class="badge bg-stone-200/80 text-stone-700">Hal. {{ $logs->currentPage() }} / {{ $logs->lastPage() }} · {{ $logs->total() }} total</span>
+                @endif
             </div>
             <div class="divide-y divide-stone-100">
                 @forelse($logs as $log)
@@ -134,6 +139,11 @@
                     </div>
                 @endforelse
             </div>
+            @if($logs->hasPages())
+                <div class="border-t border-stone-100 bg-stone-50/60 px-5 py-3.5">
+                    {{ $logs->onEachSide(1)->links('partials.pagination-numbers') }}
+                </div>
+            @endif
         </div>
     </div>
 </div>

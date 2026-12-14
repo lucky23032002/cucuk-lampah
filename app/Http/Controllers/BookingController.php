@@ -183,6 +183,7 @@ class BookingController extends Controller
             : collect();
         $availableJobsCount = $u->isEditor() ? EditorTask::availableForClaim(null, $u)->count() : 0;
         $bookingEvents = Booking::with(['invoice' => fn ($q) => $q->with(['partner', 'team'])->withSum('payments', 'amount')])
+            ->where('status', '!=', 'ditolak')
             ->whereBetween('event_date', [$monthStart, $monthEnd])
             ->when($partnerFilter !== '', fn ($q) => $q->whereHas('invoice', fn ($i) => $i->where('partner_id', $partnerFilter)))
             ->get()

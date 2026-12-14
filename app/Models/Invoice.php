@@ -33,11 +33,12 @@ class Invoice extends BaseModel
 
     public function scopeScheduled($q)
     {
-        return $q->where(function ($w) {
-            $w->whereDoesntHave('booking')
-                ->orWhereHas('payments')
-                ->orWhereHas('booking', fn ($b) => $b->where('status', 'diterima'));
-        });
+        return $q->whereDoesntHave('booking', fn ($b) => $b->where('status', 'ditolak'))
+            ->where(function ($w) {
+                $w->whereDoesntHave('booking')
+                    ->orWhereHas('payments')
+                    ->orWhereHas('booking', fn ($b) => $b->where('status', 'diterima'));
+            });
     }
 
     public function scopeLunas($q)

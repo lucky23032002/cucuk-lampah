@@ -1498,4 +1498,50 @@ class SystemFeaturesTest extends TestCase
             ->assertSee('144000999888')
             ->assertSee('089911223344');
     }
+
+    public function test_rejected_booking_does_not_appear_on_calendar_or_schedule(): void
+    {
+        $owner = $this->adminUser();
+        $eventDate = now()->addDays(5);
+
+        $this->post('/booking', [
+            'client_name' => 'Klien Ditolak Kalender',
+            'client_phone' => '081299990001',
+            'event_date' => $eventDate->toDateString(),
+            'event_time' => '10:00',
+            'event_location' => 'Pendopo Uji',
+            'package_price' => 1000000,
+            'dp_amount' => 400000,
+            'payment_choice' => 'dp',
+        ])->assertRedirect();
+
+        $booking = Booking::where('client_name', 'Klien Ditolak Kalender')->firstOrFail();
+
+        // Sebelum ditolak, event muncul di kalender (/bookings)
+        $resBefore = $this->actingAs($owner)->get('/bookings?month=' . $eventDate->format('Y-m'));
+        $resBefore->assertOk();
+        $calendarBefore = $resBefore->viewData('calendarBookings');
+        $this->assertTrue($calendarBefore->contains('client_name', 'Klien Ditolak Kalender'));
+
+        // Admin menolak verifikasi booking
+        $this->actingAs($owner)->put('/bookings/' . $booking->id, [
+            'status' => 'ditolak',
+            'admin_note' => 'Jadwal dibatalkan',
+        ])->assertRedirect('/bookings');
+
+        $this->assertSame('ditolak', $booking->fresh()->status);
+
+        // Setelah ditolak, tidak masuk ke kalender (/bookings) maupun jadwal (/jadwal),
+        // namun tetap tercatat di daftar booking masuk dengan status Ditolak
+        $resAfter = $this->actingAs($owner)->get('/bookings?month=' . $eventDate->format('Y-m'));
+        $resAfter->assertOk()
+            ->assertSee('Klien Ditolak Kalender')
+            ->assertSee('Ditolak');
+        $calendarAfter = $resAfter->viewData('calendarBookings');
+        $this->assertFalse($calendarAfter->contains('client_name', 'Klien Ditolak Kalender'));
+
+        $this->actingAs($owner)->get('/jadwal')
+            ->assertOk()
+            ->assertDontSee('Klien Ditolak Kalender');
+    }
 }

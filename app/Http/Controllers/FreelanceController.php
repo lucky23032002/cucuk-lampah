@@ -3,6 +3,7 @@ namespace App\Http\Controllers;
 
 use App\Models\{InvoiceTeam, User};
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 class FreelanceController extends Controller
@@ -36,9 +37,13 @@ class FreelanceController extends Controller
 
     public function store(Request $r)
     {
-        $d = $r->validate($this->rules() + ['roles' => 'required|array|min:1', 'roles.*' => 'in:penari,konten', 'password' => 'required|string|min:6']);
+        $d = $r->validate($this->rules() + ['roles' => 'required|array|min:1', 'roles.*' => 'in:penari,konten', 'password' => 'required|string|min:6'] + User::paymentAccountRules());
         $d['role'] = $d['roles'][0];
         $d['is_active'] = $r->boolean('is_active');
+        $d = array_merge($d, User::normalizePaymentAccounts($d));
+        if (!Schema::hasColumns('users', ['bank_accounts', 'ewallets'])) {
+            unset($d['bank_accounts'], $d['ewallets']);
+        }
         User::create($d);
         return redirect()->route('freelance.index')->with('ok', 'Anggota tim ditambahkan.');
     }
@@ -48,9 +53,13 @@ class FreelanceController extends Controller
     public function update(Request $r, User $user)
     {
         abort_unless(!$user->isAdmin(), 404);
-        $d = $r->validate($this->rules($user) + ['roles' => 'required|array|min:1', 'roles.*' => 'in:penari,konten', 'password' => 'nullable|string|min:6']);
+        $d = $r->validate($this->rules($user) + ['roles' => 'required|array|min:1', 'roles.*' => 'in:penari,konten', 'password' => 'nullable|string|min:6'] + User::paymentAccountRules());
         $d['role'] = $d['roles'][0];
         $d['is_active'] = $r->boolean('is_active');
+        $d = array_merge($d, User::normalizePaymentAccounts($d));
+        if (!Schema::hasColumns('users', ['bank_accounts', 'ewallets'])) {
+            unset($d['bank_accounts'], $d['ewallets']);
+        }
         if (empty($d['password'])) unset($d['password']);
         if ($user->id === auth()->id()) { $d['is_active'] = true; $d['role'] = $user->role; $d['roles'] = $user->roles; }
         $user->update($d);

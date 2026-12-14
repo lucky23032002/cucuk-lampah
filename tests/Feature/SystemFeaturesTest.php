@@ -1386,4 +1386,116 @@ class SystemFeaturesTest extends TestCase
             ->assertSee('Pengumuman Ke-01')
             ->assertDontSee('Pengumuman Ke-06');
     }
+
+    public function test_team_member_multiple_bank_accounts_and_ewallets_can_be_saved_and_displayed(): void
+    {
+        $owner = $this->adminUser();
+
+        // Form tambah anggota & profil menampilkan bagian rekening & e-wallet
+        $this->actingAs($owner)->get('/freelance/create')
+            ->assertOk()
+            ->assertSee('Rekening Bank')
+            ->assertSee('ShopeePay');
+
+        // Simpan anggota tim baru dengan beberapa rekening bank & beberapa e-wallet
+        $this->actingAs($owner)->post('/freelance', [
+            'name' => 'Dewi Penari',
+            'email' => 'dewi.penari@example.com',
+            'phone' => '081234567890',
+            'password' => 'secret123',
+            'roles' => ['penari'],
+            'is_active' => '1',
+            'bank_accounts' => [
+                ['bank' => 'BCA', 'number' => '1234567890', 'holder' => 'Dewi Lestari'],
+                ['bank' => 'BRI', 'number' => '009988776655', 'holder' => 'Dewi Lestari'],
+                ['bank' => '', 'number' => '', 'holder' => ''],
+            ],
+            'ewallets' => [
+                ['provider' => 'OVO', 'number' => '081234567890', 'holder' => 'Dewi OVO'],
+                ['provider' => 'GoPay', 'number' => '081234567891', 'holder' => 'Dewi GoPay'],
+                ['provider' => 'ShopeePay', 'number' => '081234567892', 'holder' => 'Dewi Shopee'],
+                ['provider' => 'DANA', 'number' => '081234567893', 'holder' => 'Dewi DANA'],
+                ['provider' => 'Lainnya', 'custom_provider' => 'AstraPay', 'number' => '081234567894', 'holder' => 'Dewi Astra'],
+            ],
+        ])->assertRedirect('/freelance');
+
+        $dewi = User::where('email', 'dewi.penari@example.com')->firstOrFail();
+        $this->assertCount(2, $dewi->bank_accounts);
+        $this->assertCount(5, $dewi->ewallets);
+        $this->assertSame('BCA', $dewi->bank_accounts[0]['bank']);
+        $this->assertSame('AstraPay', $dewi->ewallets[4]['provider']);
+
+        // Tampil di daftar anggota tim & halaman honor anggota
+        $this->actingAs($owner)->get('/freelance')
+            ->assertOk()
+            ->assertSee('1234567890')
+            ->assertSee('ShopeePay')
+            ->assertSee('081234567893');
+
+        $this->actingAs($owner)->get('/freelance/' . $dewi->id)
+            ->assertOk()
+            ->assertSee('Info Rekening')
+            ->assertSee('1234567890')
+            ->assertSee('009988776655')
+            ->assertSee('081234567890')
+            ->assertSee('AstraPay');
+
+        // Baris rekening tidak lengkap ditolak validasi
+        $this->actingAs($owner)->put('/freelance/' . $dewi->id, [
+            'name' => 'Dewi Penari',
+            'email' => 'dewi.penari@example.com',
+            'phone' => '081234567890',
+            'roles' => ['penari'],
+            'is_active' => '1',
+            'bank_accounts' => [
+                ['bank' => 'Mandiri', 'number' => '', 'holder' => 'Dewi'],
+            ],
+        ])->assertSessionHasErrors();
+
+        // Anggota tim dapat memperbarui rekening & e-wallet sendiri lewat /profil
+        $this->actingAs($dewi)->get('/profil')
+            ->assertOk()
+            ->assertSee('Rekening Bank')
+            ->assertSee('AstraPay');
+
+        $this->actingAs($dewi)->put('/profil', [
+            'name' => 'Dewi Penari Update',
+            'email' => 'dewi.penari@example.com',
+            'phone' => '081234567890',
+            'bank_accounts' => [
+                ['bank' => 'Mandiri', 'number' => '144000999888', 'holder' => 'Dewi Update'],
+            ],
+            'ewallets' => [
+                ['provider' => 'DANA', 'number' => '089911223344', 'holder' => 'Dewi DANA Baru'],
+            ],
+        ])->assertRedirect();
+
+        $dewi->refresh();
+        $this->assertCount(1, $dewi->bank_accounts);
+        $this->assertSame('Mandiri', $dewi->bank_accounts[0]['bank']);
+        $this->assertCount(1, $dewi->ewallets);
+        $this->assertSame('DANA', $dewi->ewallets[0]['provider']);
+
+        // Tampil juga di detail invoice pada kartu Tim Bertugas untuk Admin/Owner
+        $invoice = Invoice::create([
+            'number' => Invoice::nextNumber(),
+            'invoice_date' => today(),
+            'client_name' => 'Acara Cek Rekening',
+            'client_phone' => '081200001234',
+            'event_date' => now()->addDays(2)->toDateString(),
+            'subtotal' => 500000,
+            'total' => 500000,
+        ]);
+        InvoiceTeam::create([
+            'invoice_id' => $invoice->id,
+            'user_id' => $dewi->id,
+            'role' => 'penari',
+            'fee' => 300000,
+        ]);
+
+        $this->actingAs($owner)->get('/invoices/' . $invoice->id)
+            ->assertOk()
+            ->assertSee('144000999888')
+            ->assertSee('089911223344');
+    }
 }

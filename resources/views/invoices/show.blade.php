@@ -165,6 +165,9 @@
                 <div class="mb-3 border-b border-stone-100 pb-3 last:mb-0 last:border-0 last:pb-0">
                     <p class="flex flex-wrap items-center gap-1.5 font-semibold"><span class="break-words">{{ $m->user->name }}</span> <span class="badge bg-stone-100 text-stone-600">{{ $m->role_label }}</span></p>
                     <p class="mt-0.5 text-xs text-stone-500">Honor: <span class="tabular-nums">@rp($m->fee)</span> @if($m->paid_at)· <span class="font-semibold text-emerald-700">dibayar @tgl($m->paid_at)</span>@endif</p>
+                    @if(auth()->user()->isAdmin() && $m->user->has_payment_accounts)
+                        @include('partials.payment-accounts-summary', ['user' => $m->user, 'compact' => true])
+                    @endif
                     @if(auth()->user()->isAdmin())<div class="mt-2 flex flex-wrap items-center gap-1.5"><form method="POST" action="{{ route('invoices.team.pay', [$invoice, $m]) }}" class="flex flex-wrap items-center gap-1.5">@csrf
                         @unless($m->paid_at)<select name="method" class="rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs"><option value="tunai">Kas</option><option value="transfer">Bank</option></select>@endunless
                         <button class="btn btn-ghost btn-sm" @disabled(!$m->paid_at && $m->fee <= 0)>{{ $m->paid_at ? 'Batalkan' : 'Bayar honor' }}</button></form>

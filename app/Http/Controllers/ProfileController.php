@@ -2,8 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\ActivityLog;
+use App\Models\{ActivityLog, User};
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 
 class ProfileController extends Controller
 {
@@ -21,7 +22,12 @@ class ProfileController extends Controller
             'name' => 'required|string|max:120',
             'email' => 'required|email|max:255|unique:users,email,' . $user->id,
             'phone' => 'nullable|string|max:30',
-        ]);
+        ] + User::paymentAccountRules());
+
+        $data = array_merge($data, User::normalizePaymentAccounts($data));
+        if (!Schema::hasColumns('users', ['bank_accounts', 'ewallets'])) {
+            unset($data['bank_accounts'], $data['ewallets']);
+        }
 
         $user->update($data);
         ActivityLog::record($user, 'profile.update', 'Memperbarui data profil akun sendiri', 'profile', '/profil', $user, $r);

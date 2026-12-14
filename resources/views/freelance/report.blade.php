@@ -22,6 +22,18 @@
     @endforeach
 </div>
 
+<div class="card mb-4 p-4">
+    <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+        <p class="text-xs font-bold uppercase tracking-wider text-stone-500">Info Rekening &amp; E-Wallet Transfer Honor</p>
+        <a href="{{ route('freelance.edit', $user) }}" class="text-xs font-semibold text-amber-700 hover:underline">Edit Rekening / E-Wallet →</a>
+    </div>
+    @if($user->has_payment_accounts)
+        @include('partials.payment-accounts-summary', ['user' => $user])
+    @else
+        <p class="text-xs text-stone-400">Anggota ini belum menambahkan nomor rekening bank maupun e-wallet.</p>
+    @endif
+</div>
+
 <div class="card overflow-x-auto"><table class="w-full">
     <thead class="border-b border-stone-200 bg-stone-50">
         <tr>

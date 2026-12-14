@@ -28,6 +28,7 @@
                 <label class="label">No. WhatsApp (untuk Pengingat Jadwal &amp; Kuitansi)</label>
                 <input name="phone" value="{{ old('phone', $user->phone) }}" class="input" placeholder="08xxxxxxxxxx">
             </div>
+            @include('partials.payment-accounts-fields', ['user' => $user])
             <div class="rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-xs text-stone-500">
                 Role akun Anda: <b class="text-stone-700">{{ $user->role_label }}</b>. Hubungi Owner/Admin jika perlu perubahan hak akses role.
             </div>

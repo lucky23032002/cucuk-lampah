@@ -1544,4 +1544,14 @@ class SystemFeaturesTest extends TestCase
             ->assertOk()
             ->assertDontSee('Klien Ditolak Kalender');
     }
+
+    public function test_public_booking_page_renders_mobile_responsive_elements(): void
+    {
+        $this->get('/booking')
+            ->assertOk()
+            ->assertSee('overflow-x-hidden')
+            ->assertSee('Cek Status')
+            ->assertSee('Ringkasan Booking')
+            ->assertSee('Simpan Booking');
+    }
 }

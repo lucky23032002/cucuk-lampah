@@ -87,6 +87,7 @@ Route::middleware(['auth', TrackUserActivity::class])->group(function () {
     Route::post('/push/test', [PushNotificationController::class, 'testSelf'])->name('push.test');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/jadwal', [ScheduleController::class, 'index'])->name('schedules.index');
+    Route::get('/jadwal/{invoice}', [ScheduleController::class, 'show'])->name('schedules.show');
     Route::post('/jadwal/reminders/send', [ScheduleController::class, 'sendReminders'])->name('schedules.reminders.send');
     Route::post('/jadwal/reminders/toggle', [ScheduleController::class, 'toggleReminders'])->name('schedules.reminders.toggle');
     Route::post('/jadwal/reminders/time', [ScheduleController::class, 'updateReminderTime'])->name('schedules.reminders.time');

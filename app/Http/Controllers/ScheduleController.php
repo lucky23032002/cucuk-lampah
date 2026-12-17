@@ -43,24 +43,47 @@ class ScheduleController extends Controller
             'no_team' => $baseItems->filter(fn ($i) => $i->team->isEmpty())->count(),
         ];
 
-        $filtered = $baseItems
-            ->when($status !== '', fn ($c) => $c->filter(fn ($i) => $status === 'belum'
-                ? in_array($i->schedule_status, ['booking', 'belum'], true)
-                : $i->schedule_status === $status
-            ))
+        $commonFiltered = $baseItems
             ->when($period === 'today', fn ($c) => $c->filter(fn ($i) => $i->event_date?->isToday()))
             ->when($period === 'upcoming', fn ($c) => $c->filter(fn ($i) => !$i->is_event_finished))
             ->when($noTeam, fn ($c) => $c->filter(fn ($i) => $i->team->isEmpty()))
             ->values();
 
+        $activeFiltered = $status === 'selesai_lunas'
+            ? collect()
+            : $commonFiltered
+                ->reject(fn ($i) => $i->schedule_status === 'selesai_lunas')
+                ->when($status !== '', fn ($c) => $c->filter(fn ($i) => $status === 'belum'
+                    ? in_array($i->schedule_status, ['booking', 'belum'], true)
+                    : $i->schedule_status === $status
+                ))
+                ->values();
+
+        $completedFiltered = ($status === '' || $status === 'selesai_lunas')
+            ? $commonFiltered
+                ->where('schedule_status', 'selesai_lunas')
+                ->sortByDesc(fn ($i) => ($i->event_date?->format('Y-m-d') ?? '0000-00-00') . ' ' . trim((string) ($i->event_time ?? '')))
+                ->values()
+            : collect();
+
         $perPage = 30;
-        $page = Paginator::resolveCurrentPage();
+        $page = Paginator::resolveCurrentPage('page');
         $items = new LengthAwarePaginator(
-            $filtered->forPage($page, $perPage)->values(),
-            $filtered->count(),
+            $activeFiltered->forPage($page, $perPage)->values(),
+            $activeFiltered->count(),
             $perPage,
             $page,
-            ['path' => $r->url(), 'query' => $r->query()]
+            ['path' => $r->url(), 'pageName' => 'page', 'query' => $r->query()]
+        );
+
+        $completedPerPage = 15;
+        $completedPage = Paginator::resolveCurrentPage('completed_page');
+        $completedItems = new LengthAwarePaginator(
+            $completedFiltered->forPage($completedPage, $completedPerPage)->values(),
+            $completedFiltered->count(),
+            $completedPerPage,
+            $completedPage,
+            ['path' => $r->url(), 'pageName' => 'completed_page', 'query' => $r->query()]
         );
 
         if ($u->isAdmin() && !app()->runningUnitTests()) {
@@ -79,6 +102,7 @@ class ScheduleController extends Controller
 
         return view('schedules.index', compact(
             'items',
+            'completedItems',
             'counts',
             'search',
             'month',
@@ -93,6 +117,16 @@ class ScheduleController extends Controller
             'autoReminderTime',
             'lastAutoRunAt'
         ));
+    }
+
+    public function show(Invoice $invoice)
+    {
+        abort_unless(auth()->user()->canAccess('schedule'), 403);
+        abort_unless(Invoice::scheduled()->whereKey($invoice->id)->exists(), 404);
+
+        $invoice->load(['team.user', 'booking.package', 'package', 'partner', 'editorTask', 'payments']);
+
+        return view('schedules.show', compact('invoice'));
     }
 
     public function updateReminderTime(Request $r)

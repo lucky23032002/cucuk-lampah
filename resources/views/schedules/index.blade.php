@@ -167,62 +167,53 @@
     </div>
 </div>
 <div id="scheduleResults" class="transition-opacity duration-150">
+@if($status !== 'selesai_lunas')
 <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
     @forelse($items as $i)
-        @php
-            $schedStatus = $i->schedule_status;
-            [$cardTone, $badgeTone, $schedLabel] = match($schedStatus) {
-                'selesai_lunas' => ['border-l-4 border-l-red-500 bg-red-50/20', 'border border-red-400 bg-red-100 text-red-800', 'Selesai Acara & Lunas'],
-                'lunas' => ['border-l-4 border-l-emerald-500', 'border border-emerald-400 bg-emerald-100 text-emerald-800', 'Lunas'],
-                'dp' => ['border-l-4 border-l-amber-400', 'border border-amber-200 bg-amber-50 text-amber-800', 'DP / Belum Lunas'],
-                default => ['border-l-4 border-l-stone-400', 'border border-stone-200 bg-stone-100 text-stone-700', $i->status_label],
-            };
-        @endphp
-        <article class="card flex min-w-0 flex-col p-5 transition hover:shadow-md {{ $cardTone }}">
-            <div class="flex items-start justify-between gap-2">
-                <span class="min-w-0 break-words rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-800">{{ $i->booking?->tokoh_lakon ?: $i->event_type_label }}</span>
-                <span class="badge shrink-0 {{ $badgeTone }}">{{ $schedLabel }}</span>
-            </div>
-            <h2 class="mt-3 break-words text-lg font-extrabold text-stone-900">{{ $i->client_name }}</h2>
-            <div class="mt-3 space-y-1.5 text-xs text-stone-600">
-                <p class="flex items-start gap-2"><span class="shrink-0 font-bold text-stone-400">TGL</span> <span class="min-w-0 flex-1">@tgl($i->event_date) · {{ $i->event_time ?: '-' }}</span></p>
-                <div class="flex items-start gap-2">
-                    <span class="shrink-0 font-bold text-stone-400">LOK</span>
-                    @php $loc = trim((string) ($i->event_location ?? '')); @endphp
-                    <div class="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
-                        @if($loc !== '' && preg_match('~^https?://~i', $loc))
-                            <a href="{{ $loc }}" target="_blank" rel="noopener noreferrer" class="font-semibold text-amber-700 underline hover:text-amber-800">{{ $loc }} ↗</a>
-                        @else
-                            {{ $loc !== '' ? $loc : '-' }}
-                        @endif
-                    </div>
-                </div>
-            </div>
-            <div class="mt-4 break-words border-t border-stone-100 pt-3 text-xs text-stone-500">
-                <span class="font-semibold text-stone-700">Tim:</span> {{ $i->team->map(fn($m)=>$m->user->name . ' (' . $m->role_label . ')')->join(', ') ?: 'Belum ditugaskan' }}
-            </div>
-            @php $gmapsUrl = trim((string) ($i->gmaps_url ?: ($i->booking?->gmaps_url ?? ''))); @endphp
-            @if($gmapsUrl !== '' || auth()->user()->isAdmin())
-                <div class="mt-4 flex flex-wrap items-center gap-2">
-                    @if($gmapsUrl !== '')
-                        <a href="{{ $gmapsUrl }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100">📍 Buka Google Maps ↗</a>
-                    @endif
-                    @if(auth()->user()->isAdmin())
-                        <a class="btn btn-ghost btn-sm text-amber-700" href="{{ route('invoices.show',$i) }}">Kelola penugasan →</a>
-                    @endif
-                </div>
-            @endif
-        </article>
+        @include('schedules._card', ['i' => $i])
     @empty
         <div class="card p-10 text-center text-stone-400 md:col-span-2 xl:col-span-3">
-            Tidak ada jadwal yang sesuai filter saat ini.
+            Tidak ada jadwal aktif yang sesuai filter saat ini.
             @if($hasActiveFilter)
                 <div class="mt-3"><a href="{{ route('schedules.index') }}" class="btn btn-ghost btn-sm">Tampilkan Semua Jadwal</a></div>
             @endif
         </div>
     @endforelse
 </div>
-<div class="mt-4">{{ $items->links() }}</div>
+@if($items->hasPages())
+    <div class="mt-4">{{ $items->links() }}</div>
+@endif
+@endif
+
+@if($completedItems->total() > 0 || $status === 'selesai_lunas')
+    <section id="scheduleCompletedBox" class="card {{ $status === 'selesai_lunas' ? '' : 'mt-8' }} overflow-hidden border-t-4 border-t-red-500 p-4 sm:p-5">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 pb-3.5">
+            <div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="h2 text-red-800">Sudah Selesai Acara &amp; Lunas</h2>
+                    <span class="badge border border-red-200 bg-red-100 text-red-800">{{ $completedItems->total() }} acara</span>
+                </div>
+                <p class="mt-1 text-xs text-stone-500">Arsip jadwal yang acaranya sudah berlalu dan pembayarannya sudah lunas. Ketuk kartu untuk melihat detail acara.</p>
+            </div>
+        </div>
+
+        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            @forelse($completedItems as $i)
+                @include('schedules._card', ['i' => $i])
+            @empty
+                <div class="rounded-xl border border-dashed border-stone-200 p-8 text-center text-sm text-stone-400 md:col-span-2 xl:col-span-3">
+                    Belum ada jadwal yang berstatus selesai acara &amp; lunas.
+                </div>
+            @endforelse
+        </div>
+
+        @if($completedItems->hasPages())
+            <div class="mt-4 border-t border-stone-100 pt-4">
+                {{ $completedItems->onEachSide(1)->links('partials.pagination-numbers') }}
+            </div>
+        @endif
+    </section>
+@endif
 </div>
 @push('scripts')
 <script>

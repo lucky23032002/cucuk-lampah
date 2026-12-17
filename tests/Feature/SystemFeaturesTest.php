@@ -1561,4 +1561,92 @@ class SystemFeaturesTest extends TestCase
             ->assertSee('Ringkasan Booking')
             ->assertSee('Simpan Booking');
     }
+
+    public function test_jadwal_separates_completed_lunas_into_bottom_box_and_cards_link_to_detail(): void
+    {
+        $owner = $this->adminUser();
+        $penari = User::create([
+            'name' => 'Penari Jadwal',
+            'email' => 'penari.jadwal@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'penari',
+            'roles' => ['penari'],
+            'is_active' => true,
+        ]);
+
+        // 1. Jadwal aktif mendatang (belum lunas)
+        $activeInvoice = Invoice::create([
+            'number' => Invoice::nextNumber(),
+            'invoice_date' => today(),
+            'client_name' => 'Acara Aktif Atas',
+            'client_phone' => '081211112222',
+            'event_date' => now()->addDays(4)->toDateString(),
+            'event_time' => '09:00',
+            'event_location' => 'Pendopo Aktif',
+            'gmaps_url' => 'https://maps.app.goo.gl/aktif123',
+            'subtotal' => 1000000,
+            'total' => 1000000,
+        ]);
+        EditorTask::create(['invoice_id' => $activeInvoice->id]);
+
+        // 2. Jadwal sudah selesai acara & lunas (kemarin + lunas)
+        $completedInvoice = Invoice::create([
+            'number' => 'INV-202612-9991',
+            'invoice_date' => now()->subDays(5)->toDateString(),
+            'client_name' => 'Acara Selesai Lunas Bawah',
+            'client_phone' => '081233334444',
+            'event_date' => now()->subDays(2)->toDateString(),
+            'event_time' => '08:00',
+            'event_location' => 'Gedung Selesai',
+            'subtotal' => 800000,
+            'total' => 800000,
+        ]);
+        EditorTask::create(['invoice_id' => $completedInvoice->id]);
+        $completedInvoice->payments()->create([
+            'receipt_number' => 'KWT-TEST-001',
+            'paid_at' => now()->subDays(3)->toDateString(),
+            'amount' => 800000,
+            'type' => 'pelunasan',
+            'method' => 'transfer',
+        ]);
+        InvoiceTeam::create([
+            'invoice_id' => $completedInvoice->id,
+            'user_id' => $penari->id,
+            'role' => 'penari',
+            'fee' => 300000,
+        ]);
+
+        // Admin melihat jadwal aktif di atas & jadwal selesai+lunas di box bawah, card menuju /invoices/{id}
+        $adminRes = $this->actingAs($owner)->get('/jadwal');
+        $adminRes->assertOk()
+            ->assertSee('Acara Aktif Atas')
+            ->assertSee('Acara Selesai Lunas Bawah')
+            ->assertSee('scheduleCompletedBox')
+            ->assertSee(route('invoices.show', $activeInvoice), false)
+            ->assertSee(route('invoices.show', $completedInvoice), false);
+
+        $this->assertTrue($adminRes->viewData('items')->contains('id', $activeInvoice->id));
+        $this->assertFalse($adminRes->viewData('items')->contains('id', $completedInvoice->id));
+        $this->assertTrue($adminRes->viewData('completedItems')->contains('id', $completedInvoice->id));
+
+        $html = $adminRes->getContent();
+        $this->assertLessThan(strpos($html, 'id="scheduleCompletedBox"'), strpos($html, 'Acara Aktif Atas'));
+        $this->assertGreaterThan(strpos($html, 'id="scheduleCompletedBox"'), strpos($html, 'Acara Selesai Lunas Bawah'));
+
+        // Penari melihat card menuju detail jadwal /jadwal/{id} & bisa membukanya
+        $this->actingAs($penari)->get('/jadwal')
+            ->assertOk()
+            ->assertSee(route('schedules.show', $activeInvoice), false)
+            ->assertSee(route('schedules.show', $completedInvoice), false);
+
+        $this->actingAs($penari)->get(route('schedules.show', $activeInvoice))
+            ->assertOk()
+            ->assertSee('Acara Aktif Atas')
+            ->assertSee('https://maps.app.goo.gl/aktif123');
+
+        $this->actingAs($penari)->get(route('schedules.show', $completedInvoice))
+            ->assertOk()
+            ->assertSee('Acara Selesai Lunas Bawah')
+            ->assertSee('Selesai Acara &amp; Lunas', false);
+    }
 }

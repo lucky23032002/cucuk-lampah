@@ -1,3 +1,10 @@
+<div id="pwaPullRefreshIndicator" class="pointer-events-none fixed left-1/2 top-0 z-[60] hidden -translate-x-1/2 items-center gap-2 rounded-full border border-amber-400/50 bg-kraton-950/95 px-4 py-2 text-xs font-bold text-amber-200 shadow-xl shadow-black/40 backdrop-blur-md transition-opacity duration-150" style="opacity:0;transform:translate(-50%,-100%);">
+    <svg id="pwaPullRefreshIcon" class="h-4 w-4 shrink-0 text-amber-300 transition-transform duration-150" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m0 0l-5-5m5 5l5-5" />
+    </svg>
+    <span id="pwaPullRefreshText">Tarik untuk muat ulang</span>
+</div>
+
 @php $silentInstall = !empty($silentInstall); @endphp
 @unless($silentInstall)
 <div id="pwaInstallBanner" class="fixed bottom-4 left-4 right-4 z-50 mx-auto hidden max-w-md rounded-2xl border border-amber-400/40 bg-kraton-950 p-4 text-white shadow-2xl shadow-black/50 sm:left-auto sm:right-5">
@@ -47,10 +54,132 @@
             .catch(() => navigator.serviceWorker.ready.catch(() => null));
     }
 
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+    // Pull-to-refresh saat dibuka dari ikon Home Screen HP (standalone PWA)
+    if (isStandalone && ('ontouchstart' in window || navigator.maxTouchPoints > 0)) {
+        const ptrBox = document.getElementById('pwaPullRefreshIndicator');
+        const ptrIcon = document.getElementById('pwaPullRefreshIcon');
+        const ptrText = document.getElementById('pwaPullRefreshText');
+        const PTR_THRESHOLD = 62;
+
+        document.documentElement.style.overscrollBehaviorY = 'contain';
+
+        let ptrStartX = 0;
+        let ptrStartY = 0;
+        let ptrTracking = false;
+        let ptrPulling = false;
+        let ptrDistance = 0;
+        let ptrReloading = false;
+
+        function hasScrolledParent(el) {
+            let node = el;
+            while (node && node !== document.body && node !== document.documentElement) {
+                if (node.tagName === 'ASIDE' || (node.dataset && node.dataset.noPtr !== undefined)) {
+                    return true;
+                }
+                const style = window.getComputedStyle(node);
+                if ((style.overflowY === 'auto' || style.overflowY === 'scroll') && node.scrollHeight > node.clientHeight && node.scrollTop > 0) {
+                    return true;
+                }
+                node = node.parentElement;
+            }
+            return false;
+        }
+
+        function resetPtr() {
+            ptrTracking = false;
+            ptrPulling = false;
+            ptrDistance = 0;
+            if (!ptrBox) return;
+            ptrBox.style.opacity = '0';
+            ptrBox.style.transform = 'translate(-50%, -100%)';
+            setTimeout(() => {
+                if (!ptrPulling && !ptrReloading) {
+                    ptrBox.classList.add('hidden');
+                    ptrBox.classList.remove('flex');
+                }
+            }, 160);
+        }
+
+        window.addEventListener('touchstart', (e) => {
+            if (ptrReloading || e.touches.length !== 1) return;
+            const target = e.target;
+            if (target && /^(INPUT|TEXTAREA|SELECT|OPTION)$/i.test(target.tagName)) return;
+            if ((window.scrollY || document.documentElement.scrollTop || 0) > 2) return;
+            if (hasScrolledParent(target)) return;
+
+            ptrStartX = e.touches[0].clientX;
+            ptrStartY = e.touches[0].clientY;
+            ptrTracking = true;
+            ptrPulling = false;
+            ptrDistance = 0;
+        }, { passive: true });
+
+        window.addEventListener('touchmove', (e) => {
+            if (!ptrTracking || ptrReloading || e.touches.length !== 1) return;
+            const dx = e.touches[0].clientX - ptrStartX;
+            const dy = e.touches[0].clientY - ptrStartY;
+
+            if (!ptrPulling) {
+                if ((window.scrollY || document.documentElement.scrollTop || 0) > 2 || dy < 0 || Math.abs(dx) > Math.abs(dy)) {
+                    ptrTracking = false;
+                    return;
+                }
+                if (dy <= 14) return;
+                ptrPulling = true;
+                if (ptrBox) {
+                    ptrBox.classList.remove('hidden');
+                    ptrBox.classList.add('flex');
+                }
+            }
+
+            if (e.cancelable) e.preventDefault();
+            ptrDistance = Math.min(96, Math.max(0, (dy - 14) * 0.55));
+            const ready = ptrDistance >= PTR_THRESHOLD;
+
+            if (ptrBox) {
+                ptrBox.style.opacity = String(Math.min(1, ptrDistance / 28));
+                ptrBox.style.transform = `translate(-50%, ${Math.round(10 + ptrDistance * 0.45)}px)`;
+            }
+            if (ptrIcon) {
+                ptrIcon.style.transform = ready ? 'rotate(180deg)' : `rotate(${Math.round((ptrDistance / PTR_THRESHOLD) * 150)}deg)`;
+            }
+            if (ptrText) {
+                ptrText.textContent = ready ? 'Lepaskan untuk muat ulang' : 'Tarik ke bawah untuk muat ulang';
+            }
+        }, { passive: false });
+
+        function finishPtr() {
+            if (!ptrTracking) return;
+            if (ptrPulling && ptrDistance >= PTR_THRESHOLD && !ptrReloading) {
+                ptrReloading = true;
+                ptrTracking = false;
+                if (ptrBox) {
+                    ptrBox.style.opacity = '1';
+                    ptrBox.style.transform = 'translate(-50%, 16px)';
+                }
+                if (ptrIcon) {
+                    ptrIcon.style.transform = 'none';
+                    ptrIcon.classList.add('animate-spin');
+                    ptrIcon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" d="M4 12a8 8 0 018-8v3m8 5a8 8 0 01-8 8v-3" />';
+                }
+                if (ptrText) {
+                    ptrText.textContent = 'Memuat ulang...';
+                }
+                setTimeout(() => window.location.reload(), 120);
+                return;
+            }
+            resetPtr();
+        }
+
+        window.addEventListener('touchend', finishPtr, { passive: true });
+        window.addEventListener('touchcancel', resetPtr, { passive: true });
+    }
+
     const silentInstall = @json($silentInstall);
     if (silentInstall) return;
 
-    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
     const ua = window.navigator.userAgent || '';
     const isIos = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const banner = document.getElementById('pwaInstallBanner');

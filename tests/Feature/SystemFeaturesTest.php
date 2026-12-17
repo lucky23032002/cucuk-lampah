@@ -1120,15 +1120,22 @@ class SystemFeaturesTest extends TestCase
             ->assertOk()
             ->assertSee('/manifest.webmanifest', false)
             ->assertSee('apple-mobile-web-app-capable', false)
-            ->assertSee('/push-sw.js', false);
+            ->assertSee('/push-sw.js', false)
+            ->assertSee('pwaPullRefreshIndicator', false)
+            ->assertSee('Tarik ke bawah untuk muat ulang', false);
 
         $this->get('/')
             ->assertOk()
             ->assertSee('/manifest.webmanifest', false)
-            ->assertSee('/push-sw.js', false);
+            ->assertSee('/push-sw.js', false)
+            ->assertSee('pwaPullRefreshIndicator', false);
 
         // User yang sudah login diarahkan ke /dashboard saat membuka start_url /login
         $this->actingAs($admin)->get('/login')->assertRedirect('/dashboard');
+        $this->actingAs($admin)->get('/dashboard')
+            ->assertOk()
+            ->assertSee('pwaPullRefreshIndicator', false)
+            ->assertSee('Lepaskan untuk muat ulang', false);
     }
 
     public function test_web_push_subscriptions_automatic_triggers_and_admin_announcements(): void
